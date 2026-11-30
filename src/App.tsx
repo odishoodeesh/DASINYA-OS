@@ -114,7 +114,8 @@ import {
   DEFAULT_SUPABASE_BUS_ID,
   SCHOOL_LOCATION,
   authenticateDriver,
-  findBusForStudent,
+  buildEffectiveBusDriverRoutes,
+  findEffectiveBusForStudent,
 } from './data/busRoutes';
 import { useBusTracking } from './hooks/useBusTracking';
 import {
@@ -465,13 +466,27 @@ export default function App() {
   const [authDriver, setAuthDriver] = useState<BusDriverRoute | null>(null);
   const {
     buses: liveBuses,
+    busAssignments,
     connected: wsConnected,
     startTrip,
     stopTrip,
     sendLocation,
     updateStudentStatus,
     resetStatuses,
+    setStudentBusAssignment,
+    bulkSetStudentBusAssignments,
+    resetBusAssignments,
   } = useBusTracking();
+
+  const effectiveBusRoutes = useMemo(
+    () => buildEffectiveBusDriverRoutes(students, busAssignments),
+    [students, busAssignments]
+  );
+
+  const effectiveAuthDriver = useMemo(() => {
+    if (!authDriver) return null;
+    return effectiveBusRoutes.find((d) => d.id === authDriver.id) || authDriver;
+  }, [authDriver, effectiveBusRoutes]);
   const isPortalAuthenticated =
     (selectedPortal === 'parent' && Boolean(authGuardian)) ||
     (selectedPortal === 'teacher' && Boolean(authStaff && authStaff.role === 'teacher')) ||
@@ -1475,7 +1490,7 @@ export default function App() {
   if (currentPath.replace(/\/+$/, '') === '/driver') {
     return (
       <DriverRouteTrackerPage
-        authenticatedDriver={authDriver}
+        authenticatedDriver={effectiveAuthDriver}
         onDriverAuthenticated={(drv) => {
           setAuthGuardian(null);
           setAuthStaff(null);
@@ -3341,7 +3356,12 @@ export default function App() {
               {/* SECTION 7: LIVE SCHOOL BUS TRACKER                   */}
               {/* ---------------------------------------------------- */}
               {activePortalTab === 'bus_tracking' && (() => {
-                const match = findBusForStudent(currentStudent.id, currentStudent.name);
+                const match = findEffectiveBusForStudent(
+                  currentStudent.id,
+                  currentStudent.name,
+                  students,
+                  busAssignments
+                );
                 const driver = match?.driver || null;
                 const studentStop = match?.stop || null;
                 const busState = driver ? liveBuses[driver.id] : null;
@@ -4543,6 +4563,10 @@ export default function App() {
           onBulkFillAttendanceDayPresent={handleBulkFillAttendanceDayPresent}
           onToggleAttendanceHoliday={handleToggleAttendanceHoliday}
           onUpdateAttendanceEnglishName={handleUpdateAttendanceEnglishName}
+          busAssignments={busAssignments}
+          onChangeStudentBus={setStudentBusAssignment}
+          onBulkChangeStudentBus={bulkSetStudentBusAssignments}
+          onResetBusAssignments={resetBusAssignments}
           onExportStudentsCsv={handleExportCsv}
           onSignOut={handleSignOut}
         />
@@ -4551,10 +4575,10 @@ export default function App() {
       {/* ======================================================== */}
       {/* VIEW 6: BUS DRIVER PORTAL (AUTHENTICATED)                */}
       {/* ======================================================== */}
-      {selectedPortal === 'driver' && isPortalAuthenticated && authDriver && (
+      {selectedPortal === 'driver' && isPortalAuthenticated && effectiveAuthDriver && (
         <DriverPortal
-          driver={authDriver}
-          busState={liveBuses[authDriver.id] || null}
+          driver={effectiveAuthDriver}
+          busState={liveBuses[effectiveAuthDriver.id] || null}
           wsConnected={wsConnected}
           language={language}
           isRtl={isRtl}

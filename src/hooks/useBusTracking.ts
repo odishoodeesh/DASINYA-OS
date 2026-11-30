@@ -55,8 +55,32 @@ function toLiveBusState(row: BusLocationRow): LiveBusState {
   };
 }
 
+const BUS_ASSIGNMENTS_STORAGE_KEY = 'dasinya_bus_assignments_v1';
+
+function loadStoredBusAssignments(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(BUS_ASSIGNMENTS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, string>;
+      }
+    }
+  } catch {}
+  return {};
+}
+
+function saveStoredBusAssignments(next: Record<string, string>) {
+  try {
+    localStorage.setItem(BUS_ASSIGNMENTS_STORAGE_KEY, JSON.stringify(next));
+  } catch {}
+}
+
 export function useBusTracking() {
   const [buses, setBuses] = useState<Record<string, LiveBusState>>({});
+  const [busAssignments, setBusAssignments] = useState<Record<string, string>>(() =>
+    loadStoredBusAssignments()
+  );
   const [bus1Location, setBus1Location] = useState<BusLocationRow | null>(null);
   const [wsConnected, setWsConnected] = useState<boolean>(false);
   const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
@@ -82,11 +106,16 @@ export function useBusTracking() {
     fetch('/api/buses')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (mountedRef.current && data && data.buses) {
+        if (!mountedRef.current || !data) return;
+        if (data.buses) {
           setBuses((prev) => ({
             ...data.buses,
             ...(prev[BUS_1_ID] ? { [BUS_1_ID]: prev[BUS_1_ID] } : {}),
           }));
+        }
+        if (data.busAssignments && typeof data.busAssignments === 'object') {
+          setBusAssignments(data.busAssignments);
+          saveStoredBusAssignments(data.busAssignments);
         }
       })
       .catch(() => {
@@ -115,11 +144,18 @@ export function useBusTracking() {
               ...msg.buses,
               ...(prev[BUS_1_ID] ? { [BUS_1_ID]: prev[BUS_1_ID] } : {}),
             }));
+            if (msg.busAssignments && typeof msg.busAssignments === 'object') {
+              setBusAssignments(msg.busAssignments);
+              saveStoredBusAssignments(msg.busAssignments);
+            }
           } else if (msg.type === 'bus_update' && msg.driverId && msg.state) {
             setBuses((prev) => ({
               ...prev,
               [msg.driverId]: msg.state,
             }));
+          } else if (msg.type === 'bus_assignments_update' && msg.assignments) {
+            setBusAssignments(msg.assignments);
+            saveStoredBusAssignments(msg.assignments);
           }
         } catch {
           // Ignore malformed server frame
@@ -313,8 +349,82 @@ export function useBusTracking() {
     [sendMessage]
   );
 
+  const setStudentBusAssignment = useCallback(
+    async (studentId: string, driverId: string) => {
+      setBusAssignments((prev) => {
+        const next = { ...prev };
+        if (!driverId || driverId === 'DEFAULT') {
+          delete next[studentId];
+        } else {
+          next[studentId] = driverId;
+        }
+        saveStoredBusAssignments(next);
+        return next;
+      });
+
+      try {
+        const res = await fetch('/api/bus-assignments', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ studentId, driverId }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.assignments && mountedRef.current) {
+            setBusAssignments(json.assignments);
+            saveStoredBusAssignments(json.assignments);
+          }
+        }
+      } catch {}
+    },
+    []
+  );
+
+  const bulkSetStudentBusAssignments = useCallback(
+    async (updates: Array<{ studentId: string; driverId: string }>) => {
+      if (updates.length === 0) return;
+      setBusAssignments((prev) => {
+        const next = { ...prev };
+        for (const u of updates) {
+          if (!u.driverId || u.driverId === 'DEFAULT') {
+            delete next[u.studentId];
+          } else {
+            next[u.studentId] = u.driverId;
+          }
+        }
+        saveStoredBusAssignments(next);
+        return next;
+      });
+
+      try {
+        const res = await fetch('/api/bus-assignments', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ updates }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.assignments && mountedRef.current) {
+            setBusAssignments(json.assignments);
+            saveStoredBusAssignments(json.assignments);
+          }
+        }
+      } catch {}
+    },
+    []
+  );
+
+  const resetBusAssignments = useCallback(async () => {
+    setBusAssignments({});
+    saveStoredBusAssignments({});
+    try {
+      await fetch('/api/bus-assignments/reset', { method: 'POST' });
+    } catch {}
+  }, []);
+
   return {
     buses,
+    busAssignments,
     bus1Location,
     connected: wsConnected || realtimeConnected,
     wsConnected,
@@ -324,5 +434,8 @@ export function useBusTracking() {
     sendLocation,
     updateStudentStatus,
     resetStatuses,
+    setStudentBusAssignment,
+    bulkSetStudentBusAssignments,
+    resetBusAssignments,
   };
 }

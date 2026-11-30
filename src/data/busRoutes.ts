@@ -5,6 +5,8 @@
  * Parsed from Google_Keep_Document_788e3079.pdf (Pages 1-10)
  */
 
+import type { StudentRecord } from './importedStudents';
+
 export interface BusRider {
   label: string;
   matchedStudentIds: string[];
@@ -2237,7 +2239,20 @@ function normalizeArKuName(s: string): string {
     .trim();
 }
 
-export function findBusForStudent(studentId: string, studentName?: string): {
+export type BusAssignmentOverrides = Record<string, string>;
+
+export const NO_BUS_ASSIGNMENT = 'NONE';
+
+export function formatShortClassCode(grade: string, section: string): string {
+  const g = (grade || '').replace('Grade ', 'G').trim();
+  const s = (section || '').replace('Class ', '').trim();
+  return `${g}${s}`;
+}
+
+function findStaticBusForStudent(
+  studentId: string,
+  studentName?: string
+): {
   driver: BusDriverRoute;
   stop: BusStop;
 } | null {
@@ -2268,3 +2283,254 @@ export function findBusForStudent(studentId: string, studentName?: string): {
   }
   return null;
 }
+
+export function getDefaultBusForStudent(
+  studentId: string,
+  studentName?: string
+): {
+  driver: BusDriverRoute;
+  stop: BusStop;
+} | null {
+  return findStaticBusForStudent(studentId, studentName);
+}
+
+/**
+ * Computes effective bus routes & stops after applying admin bus arrangement overrides.
+ * Moves riders cleanly between buses (carrying house coordinates & shared sibling stops when applicable)
+ * or unassigns them ('NONE').
+ */
+export function buildEffectiveBusDriverRoutes(
+  students: StudentRecord[],
+  overrides?: BusAssignmentOverrides | null
+): BusDriverRoute[] {
+  const overrideMap = overrides && typeof overrides === 'object' ? overrides : {};
+  const overrideEntries = Object.entries(overrideMap);
+  if (overrideEntries.length === 0) {
+    return BUS_DRIVER_ROUTES;
+  }
+
+  const studentById = new Map<string, StudentRecord>();
+  for (const s of students) {
+    studentById.set(s.id, s);
+  }
+
+  // Track each overridden student's default bus/stop so we can remove them from name-matched stops
+  // and preserve their home coordinates when moved to another bus.
+  const defaultMatchByStudentId = new Map<
+    string,
+    { driver: BusDriverRoute; stop: BusStop }
+  >();
+  for (const s of students) {
+    const m = findStaticBusForStudent(s.id, s.name);
+    if (m) defaultMatchByStudentId.set(s.id, m);
+  }
+
+  // Index overrides targeting each bus
+  const addedStudentsByDriverId = new Map<string, StudentRecord[]>();
+  const movedAwayFromStopByStopId = new Map<string, Set<string>>();
+  const movedAwayNameMatchByStopId = new Map<string, StudentRecord[]>();
+
+  for (const [studentId, targetDriverId] of overrideEntries) {
+    if (!targetDriverId) continue;
+    const student = studentById.get(studentId);
+    const defMatch =
+      defaultMatchByStudentId.get(studentId) ||
+      findStaticBusForStudent(studentId, student?.name);
+
+    const effectiveTarget =
+      targetDriverId === 'DEFAULT' ? defMatch?.driver.id || NO_BUS_ASSIGNMENT : targetDriverId;
+
+    if (defMatch && effectiveTarget !== defMatch.driver.id) {
+      let idSet = movedAwayFromStopByStopId.get(defMatch.stop.id);
+      if (!idSet) {
+        idSet = new Set<string>();
+        movedAwayFromStopByStopId.set(defMatch.stop.id, idSet);
+      }
+      idSet.add(studentId);
+
+      if (student) {
+        const list = movedAwayNameMatchByStopId.get(defMatch.stop.id) || [];
+        list.push(student);
+        movedAwayNameMatchByStopId.set(defMatch.stop.id, list);
+      }
+    }
+
+    if (
+      student &&
+      effectiveTarget !== NO_BUS_ASSIGNMENT &&
+      effectiveTarget !== defMatch?.driver.id
+    ) {
+      const list = addedStudentsByDriverId.get(effectiveTarget) || [];
+      list.push(student);
+      addedStudentsByDriverId.set(effectiveTarget, list);
+    }
+  }
+
+  return BUS_DRIVER_ROUTES.map((driver) => {
+    const nextStops: BusStop[] = [];
+
+    for (const stop of driver.stops) {
+      const removedIds = movedAwayFromStopByStopId.get(stop.id);
+      const removedStudents = movedAwayNameMatchByStopId.get(stop.id);
+
+      if (!removedIds || removedIds.size === 0) {
+        nextStops.push(stop);
+        continue;
+      }
+
+      const remainingRiders: BusRider[] = [];
+      for (const rider of stop.riders) {
+        const filteredIds = rider.matchedStudentIds.filter((id) => !removedIds.has(id));
+        const hadMatchedIds = rider.matchedStudentIds.length > 0;
+
+        // Also check name-only match if rider had no explicit matchedStudentIds
+        let removedByNameOnly = false;
+        if (!hadMatchedIds && removedStudents && removedStudents.length > 0) {
+          const rNorm = normalizeArKuName(rider.label);
+          removedByNameOnly = removedStudents.some((st) => {
+            const tokens = normalizeArKuName(st.name).split(' ').filter(Boolean);
+            if (tokens.length < 2) return false;
+            const firstTwo = `${tokens[0]} ${tokens[1]}`;
+            return rNorm === firstTwo || rNorm.startsWith(firstTwo);
+          });
+        }
+
+        if ((hadMatchedIds && filteredIds.length === 0) || removedByNameOnly) {
+          continue;
+        }
+
+        remainingRiders.push({
+          ...rider,
+          matchedStudentIds: filteredIds,
+        });
+      }
+
+      if (remainingRiders.length > 0) {
+        nextStops.push({
+          ...stop,
+          riders: remainingRiders,
+          studentNamesLabel:
+            remainingRiders.length !== stop.riders.length
+              ? remainingRiders.map((r) => r.label).join(' • ')
+              : stop.studentNamesLabel,
+        });
+      }
+    }
+
+    // Add students reassigned onto this bus (group siblings who shared a default stop)
+    const incoming = addedStudentsByDriverId.get(driver.id) || [];
+    const groupedByOriginStop = new Map<string, { originStop: BusStop | null; students: StudentRecord[] }>();
+
+    for (const st of incoming) {
+      const defMatch = defaultMatchByStudentId.get(st.id) || findStaticBusForStudent(st.id, st.name);
+      const groupKey = defMatch ? `origin:${defMatch.stop.id}` : `single:${st.id}`;
+      const existing = groupedByOriginStop.get(groupKey);
+      if (existing) {
+        existing.students.push(st);
+      } else {
+        groupedByOriginStop.set(groupKey, {
+          originStop: defMatch?.stop || null,
+          students: [st],
+        });
+      }
+    }
+
+    for (const [groupKey, group] of groupedByOriginStop.entries()) {
+      const riders: BusRider[] = group.students.map((st) => {
+        const shortNameParts = st.name.split(/\s+/).filter(Boolean).slice(0, 2).join(' ');
+        const classCode = formatShortClassCode(st.grade, st.section);
+        return {
+          label: `${shortNameParts || st.name} ${classCode}`.trim(),
+          matchedStudentIds: [st.id],
+          gradeSectionLabel: classCode,
+        };
+      });
+
+      const origin = group.originStop;
+      nextStops.push({
+        id: groupKey.startsWith('origin:')
+          ? `custom-${driver.id}-${group.originStop!.id}`
+          : `custom-${driver.id}-${group.students[0].id}`,
+        order: nextStops.length + 1,
+        studentNamesLabel: riders.map((r) => r.label).join(' • '),
+        riders,
+        googleMapsUrl: origin?.googleMapsUrl || null,
+        lat: origin?.lat ?? null,
+        lng: origin?.lng ?? null,
+        landmarkNote: origin?.landmarkNote
+          ? `${origin.landmarkNote} (Reassigned)`
+          : 'Reassigned via Bus Control',
+      });
+    }
+
+    const renumberedStops = nextStops.map((stop, idx) => ({
+      ...stop,
+      order: idx + 1,
+    }));
+
+    return {
+      ...driver,
+      stops: renumberedStops,
+    };
+  });
+}
+
+export function findEffectiveBusForStudent(
+  studentId: string,
+  studentName: string | undefined,
+  students: StudentRecord[],
+  overrides?: BusAssignmentOverrides | null
+): {
+  driver: BusDriverRoute;
+  stop: BusStop;
+} | null {
+  const overrideMap = overrides && typeof overrides === 'object' ? overrides : {};
+  const explicit = overrideMap[studentId];
+  if (explicit === NO_BUS_ASSIGNMENT) {
+    return null;
+  }
+
+  const routes = buildEffectiveBusDriverRoutes(students, overrideMap);
+  for (const driver of routes) {
+    for (const stop of driver.stops) {
+      if (stop.riders.some((r) => r.matchedStudentIds.includes(studentId))) {
+        return { driver, stop };
+      }
+    }
+  }
+  if (studentName) {
+    const tokens = normalizeArKuName(studentName).split(' ').filter(Boolean);
+    if (tokens.length >= 2) {
+      const firstTwo = `${tokens[0]} ${tokens[1]}`;
+      for (const driver of routes) {
+        for (const stop of driver.stops) {
+          if (
+            stop.riders.some((r) => {
+              const rNorm = normalizeArKuName(r.label);
+              return rNorm === firstTwo || rNorm.startsWith(firstTwo);
+            })
+          ) {
+            return { driver, stop };
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function findBusForStudent(
+  studentId: string,
+  studentName?: string,
+  overrides?: BusAssignmentOverrides | null,
+  students?: StudentRecord[]
+): {
+  driver: BusDriverRoute;
+  stop: BusStop;
+} | null {
+  if (overrides && Object.keys(overrides).length > 0 && students) {
+    return findEffectiveBusForStudent(studentId, studentName, students, overrides);
+  }
+  return findStaticBusForStudent(studentId, studentName);
+}
+

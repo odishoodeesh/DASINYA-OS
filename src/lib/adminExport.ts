@@ -27,8 +27,10 @@ import {
 import {
   ALL_BUS_STOPS,
   BUS_DRIVER_ROUTES,
+  BusAssignmentOverrides,
   SCHOOL_LOCATION,
-  findBusForStudent,
+  buildEffectiveBusDriverRoutes,
+  findEffectiveBusForStudent,
   resolveStopCoords,
 } from '../data/busRoutes';
 import { ExamScheduleRow } from '../data/examsSchedule';
@@ -58,6 +60,7 @@ export type AdminExportDatasetKey =
   | 'students'
   | 'locations'
   | 'drivers'
+  | 'bus_rosters'
   | 'class_summary'
   | 'full_classes_marks'
   | 'all_marks'
@@ -104,6 +107,7 @@ export interface AdminExportSourceData {
   schoolLogoUrl: string;
   gradeFilter?: string;
   classFilter?: string;
+  busAssignments?: BusAssignmentOverrides;
 }
 
 export interface ExportPdfProgress {
@@ -667,7 +671,12 @@ export function buildExportTable(
           ];
 
       const rows = scopedStudents.map((s, idx) => {
-        const busMatch = findBusForStudent(s.id, s.name);
+        const busMatch = findEffectiveBusForStudent(
+          s.id,
+          s.name,
+          data.students,
+          data.busAssignments
+        );
         const coords = busMatch ? resolveStopCoords(busMatch.stop) : null;
         if (forPdf) {
           return [
@@ -742,8 +751,12 @@ export function buildExportTable(
             'Landmark Note',
           ];
 
+      const effectiveRoutes = buildEffectiveBusDriverRoutes(
+        data.students,
+        data.busAssignments
+      );
       const rows: (string | number)[][] = [];
-      for (const driver of BUS_DRIVER_ROUTES) {
+      for (const driver of effectiveRoutes) {
         for (const stop of driver.stops) {
           const coords = resolveStopCoords(stop);
           const gradeSections = stop.riders
@@ -807,21 +820,51 @@ export function buildExportTable(
     }
 
     case 'drivers': {
-      const headers = [
-        'Bus Code',
-        'Bus ID',
-        'Driver Name (KU/AR)',
-        'Driver Name (EN)',
-        'PIN',
-        'Route Label',
-        'Total Stops',
-        'Live GPS Status',
-        'Live Lat',
-        'Live Lng',
-        'Last GPS Update',
-      ];
-      const rows = BUS_DRIVER_ROUTES.map((d) => {
+      const effectiveRoutes = buildEffectiveBusDriverRoutes(
+        data.students,
+        data.busAssignments
+      );
+      const effectiveStopTotal = effectiveRoutes.reduce((acc, r) => acc + r.stops.length, 0);
+      const headers = forPdf
+        ? [
+            'Bus Code',
+            'Driver Name',
+            'PIN',
+            'Stops',
+            'Students',
+            'Students List (Full Names)',
+            'Live Status',
+          ]
+        : [
+            'Bus Code',
+            'Bus ID',
+            'Driver Name (KU/AR)',
+            'Driver Name (EN)',
+            'PIN',
+            'Route Label',
+            'Total Stops',
+            'Total Students',
+            'Students List (Full Names)',
+            'Live GPS Status',
+            'Live Lat',
+            'Live Lng',
+            'Last GPS Update',
+          ];
+      const rows = effectiveRoutes.map((d) => {
         const live = data.liveBuses[d.id];
+        const busStudents = extractBusStudentsForDriver(d, studentMap);
+        const namesJoined = busStudents.map((b, i) => `${i + 1}. ${b.studentName}`).join(' | ');
+        if (forPdf) {
+          return [
+            d.code,
+            `${d.name} (${d.nameEn})`,
+            d.pin,
+            d.stops.length,
+            busStudents.length,
+            namesJoined || '—',
+            live ? (live.active ? `Live (${live.direction})` : 'Idle') : 'Offline',
+          ];
+        }
         return [
           d.code,
           d.id,
@@ -830,6 +873,8 @@ export function buildExportTable(
           d.pin,
           d.routeLabel,
           d.stops.length,
+          busStudents.length,
+          namesJoined || '—',
           live ? (live.active ? `Live (${live.direction})` : 'Idle') : 'Offline',
           typeof live?.lat === 'number' ? Number(live.lat.toFixed(6)) : '—',
           typeof live?.lng === 'number' ? Number(live.lng.toFixed(6)) : '—',
@@ -841,11 +886,15 @@ export function buildExportTable(
         sheetName: 'Drivers_Routes',
         fileSlug: 'Bus_Drivers_Fleet',
         title: 'School Bus Drivers, PIN Credentials & Fleet Routes',
-        subtitle: `${rows.length} Official Bus Routes • ${ALL_BUS_STOPS.length} Total Mapped Stops`,
+        subtitle: `${rows.length} Official Bus Routes • ${effectiveStopTotal || ALL_BUS_STOPS.length} Total Mapped Stops`,
         headers,
         rows,
-        rowsPerPdfPage: 18,
+        rowsPerPdfPage: 10,
       };
+    }
+
+    case 'bus_rosters': {
+      return buildAllBusRostersTable(data, forPdf);
     }
 
     case 'class_summary': {
@@ -1860,6 +1909,37 @@ export function exportDatasetToExcel(
     return;
   }
 
+  if (key === 'bus_rosters') {
+    const masterTbl = buildAllBusRostersTable(data, false);
+    XLSX.utils.book_append_sheet(
+      wb,
+      createWorksheetFromTable(masterTbl),
+      sanitizeSheetName('Drivers_&_Bus_Students', usedSheets)
+    );
+
+    const effectiveRoutes = buildEffectiveBusDriverRoutes(
+      data.students,
+      data.busAssignments
+    );
+    for (const driver of effectiveRoutes) {
+      const busTbl = buildSingleBusRosterTable(driver, data, false);
+      XLSX.utils.book_append_sheet(
+        wb,
+        createWorksheetFromTable(busTbl),
+        sanitizeSheetName(busTbl.sheetName, usedSheets)
+      );
+    }
+
+    const suffix =
+      data.classFilter && data.classFilter !== 'ALL'
+        ? `_${data.classFilter.replace(/[^A-Za-z0-9]+/g, '_')}`
+        : data.gradeFilter && data.gradeFilter !== 'ALL'
+        ? `_${data.gradeFilter.replace(/\s+/g, '_')}`
+        : '';
+    XLSX.writeFile(wb, `Dasinya_Drivers_Bus_Student_Names${suffix}_${todayStamp()}.xlsx`);
+    return;
+  }
+
   const table = buildExportTable(key, data, false);
   XLSX.utils.book_append_sheet(
     wb,
@@ -1874,6 +1954,7 @@ export const ALL_EXPORT_DATASET_KEYS: AdminExportDatasetKey[] = [
   'students',
   'locations',
   'drivers',
+  'bus_rosters',
   'class_summary',
   'full_classes_marks',
   'all_marks',
@@ -2196,6 +2277,27 @@ export async function exportDatasetToPdf(
     return;
   }
 
+  if (key === 'bus_rosters') {
+    const effectiveRoutes = buildEffectiveBusDriverRoutes(
+      data.students,
+      data.busAssignments
+    );
+    const busTables = effectiveRoutes.map((drv) => buildSingleBusRosterTable(drv, data, true));
+    const suffix =
+      data.classFilter && data.classFilter !== 'ALL'
+        ? `_${data.classFilter.replace(/[^A-Za-z0-9]+/g, '_')}`
+        : data.gradeFilter && data.gradeFilter !== 'ALL'
+        ? `_${data.gradeFilter.replace(/\s+/g, '_')}`
+        : '';
+    await renderHtmlPagesToPdf(
+      busTables,
+      data.schoolLogoUrl,
+      `Dasinya_Drivers_Bus_Student_Names${suffix}_${todayStamp()}.pdf`,
+      onProgress
+    );
+    return;
+  }
+
   const table = buildExportTable(key, data, true);
   await renderHtmlPagesToPdf(
     [table],
@@ -2216,6 +2318,12 @@ export async function exportAllToPdf(
         matchesClassScope(r.grade, r.section, data.gradeFilter, data.classFilter)
       );
       tables.push(...scopedSummaries.map((cls) => buildSingleClassMarksTable(cls, data, true)));
+    } else if (key === 'bus_rosters') {
+      const effectiveRoutes = buildEffectiveBusDriverRoutes(
+        data.students,
+        data.busAssignments
+      );
+      tables.push(...effectiveRoutes.map((drv) => buildSingleBusRosterTable(drv, data, true)));
     } else if (key === 'attendance') {
       tables.push(buildAttendanceClassSummaryTable(data, true));
       tables.push(buildAttendanceTopAbsenteesTable(data));
@@ -2236,3 +2344,261 @@ export async function exportAllToPdf(
     onProgress
   );
 }
+
+interface ExtractedBusStudentRow {
+  stopOrder: number;
+  studentName: string;
+  studentId: string;
+  classLabel: string;
+  phone: string;
+  stopLabel: string;
+  googleMapsUrl: string;
+}
+
+function extractBusStudentsForDriver(
+  driver: ReturnType<typeof buildEffectiveBusDriverRoutes>[number],
+  studentMap: Map<string, StudentRecord>,
+  gradeFilter?: string,
+  classFilter?: string
+): ExtractedBusStudentRow[] {
+  const seenStudentIds = new Set<string>();
+  const list: ExtractedBusStudentRow[] = [];
+
+  for (const stop of driver.stops) {
+    for (const rider of stop.riders) {
+      if (rider.matchedStudentIds.length > 0) {
+        for (const sid of rider.matchedStudentIds) {
+          if (seenStudentIds.has(sid)) continue;
+          seenStudentIds.add(sid);
+          const st = studentMap.get(sid);
+          if (st) {
+            if (!matchesClassScope(st.grade, st.section, gradeFilter, classFilter)) {
+              continue;
+            }
+            list.push({
+              stopOrder: stop.order,
+              studentName: st.name,
+              studentId: st.id,
+              classLabel: `${st.grade.replace('Grade ', 'G')}-${st.section.replace('Class ', '')}`,
+              phone: st.phone || '—',
+              stopLabel: stop.studentNamesLabel,
+              googleMapsUrl: stop.googleMapsUrl || '—',
+            });
+          } else if (!gradeFilter || gradeFilter === 'ALL') {
+            list.push({
+              stopOrder: stop.order,
+              studentName: rider.label,
+              studentId: sid,
+              classLabel: rider.gradeSectionLabel || '—',
+              phone: '—',
+              stopLabel: stop.studentNamesLabel,
+              googleMapsUrl: stop.googleMapsUrl || '—',
+            });
+          }
+        }
+      } else if (
+        (!gradeFilter || gradeFilter === 'ALL') &&
+        (!classFilter || classFilter === 'ALL')
+      ) {
+        list.push({
+          stopOrder: stop.order,
+          studentName: rider.label,
+          studentId: '—',
+          classLabel: rider.gradeSectionLabel || '—',
+          phone: '—',
+          stopLabel: stop.studentNamesLabel,
+          googleMapsUrl: stop.googleMapsUrl || '—',
+        });
+      }
+    }
+  }
+
+  return list;
+}
+
+function buildSingleBusRosterTable(
+  driver: ReturnType<typeof buildEffectiveBusDriverRoutes>[number],
+  data: AdminExportSourceData,
+  forPdf: boolean
+): ExportTableDefinition {
+  const studentMap = new Map(data.students.map((s) => [s.id, s]));
+  const items = extractBusStudentsForDriver(
+    driver,
+    studentMap,
+    data.gradeFilter,
+    data.classFilter
+  );
+
+  const headers = forPdf
+    ? ['#', 'Stop #', 'Student Full Name', 'Class', 'Student ID', 'Guardian Phone']
+    : [
+        'No.',
+        'Bus Code',
+        'Driver Name (KU/AR)',
+        'Driver Name (EN)',
+        'Stop #',
+        'Student Full Name',
+        'Class',
+        'Student ID',
+        'Guardian Phone',
+        'Stop Label',
+        'Google Maps Link',
+      ];
+
+  const rows: (string | number)[][] = items.map((item, idx) =>
+    forPdf
+      ? [
+          idx + 1,
+          `Stop #${item.stopOrder}`,
+          item.studentName,
+          item.classLabel,
+          item.studentId,
+          item.phone,
+        ]
+      : [
+          idx + 1,
+          driver.code,
+          driver.name,
+          driver.nameEn,
+          item.stopOrder,
+          item.studentName,
+          item.classLabel,
+          item.studentId,
+          item.phone,
+          item.stopLabel,
+          item.googleMapsUrl,
+        ]
+  );
+
+  rows.push(
+    forPdf
+      ? ['TOTAL', `${driver.stops.length} Stops`, `${items.length} Students`, '', '', '']
+      : [
+          'TOTAL',
+          driver.code,
+          driver.name,
+          driver.nameEn,
+          driver.stops.length,
+          `${items.length} Students`,
+          '',
+          '',
+          '',
+          '',
+          '',
+        ]
+  );
+
+  const shortDriver = driver.nameEn.split(/\s+/)[0] || driver.code;
+  return {
+    key: 'bus_rosters',
+    sheetName: `${driver.code}_${shortDriver}`,
+    fileSlug: `${driver.code}_${shortDriver}_Students`,
+    title: `${driver.code} — ${driver.name} (${driver.nameEn})`,
+    subtitle: `${items.length} Students • ${driver.stops.length} Stops • PIN: ${driver.pin}`,
+    headers,
+    rows,
+    rowsPerPdfPage: 22,
+    summaryRowCount: 1,
+  };
+}
+
+function buildAllBusRostersTable(
+  data: AdminExportSourceData,
+  forPdf: boolean
+): ExportTableDefinition {
+  const effectiveRoutes = buildEffectiveBusDriverRoutes(
+    data.students,
+    data.busAssignments
+  );
+  const studentMap = new Map(data.students.map((s) => [s.id, s]));
+
+  const headers = forPdf
+    ? ['#', 'Bus', 'Driver Name', 'Stop #', 'Student Full Name', 'Class', 'Phone']
+    : [
+        '#',
+        'Bus Code',
+        'Driver Name (KU/AR)',
+        'Driver Name (EN)',
+        'Driver PIN',
+        'Stop #',
+        'Student Full Name',
+        'Class',
+        'Student ID',
+        'Guardian Phone',
+        'Google Maps Link',
+      ];
+
+  const rows: (string | number)[][] = [];
+  const highlightedRowIndices: number[] = [];
+  let grandTotalStudents = 0;
+
+  for (const driver of effectiveRoutes) {
+    const items = extractBusStudentsForDriver(
+      driver,
+      studentMap,
+      data.gradeFilter,
+      data.classFilter
+    );
+    grandTotalStudents += items.length;
+
+    items.forEach((item, idx) => {
+      rows.push(
+        forPdf
+          ? [
+              idx + 1,
+              driver.code,
+              driver.name,
+              item.stopOrder,
+              item.studentName,
+              item.classLabel,
+              item.phone,
+            ]
+          : [
+              idx + 1,
+              driver.code,
+              driver.name,
+              driver.nameEn,
+              driver.pin,
+              item.stopOrder,
+              item.studentName,
+              item.classLabel,
+              item.studentId,
+              item.phone,
+              item.googleMapsUrl,
+            ]
+      );
+    });
+
+    highlightedRowIndices.push(rows.length);
+    rows.push(
+      forPdf
+        ? ['SUM', driver.code, driver.name, `${driver.stops.length} Stops`, `${items.length} Students`, '', '']
+        : [
+            'SUBTOTAL',
+            driver.code,
+            driver.name,
+            driver.nameEn,
+            driver.pin,
+            `${driver.stops.length} Stops`,
+            `${items.length} Students`,
+            '',
+            '',
+            '',
+            '',
+          ]
+    );
+  }
+
+  return {
+    key: 'bus_rosters',
+    sheetName: 'Drivers_&_Bus_Students',
+    fileSlug: 'Drivers_Bus_Student_Names',
+    title: 'Drivers & Students Assigned to Each Bus',
+    subtitle: `${effectiveRoutes.length} Buses • ${grandTotalStudents} Bus Riders`,
+    headers,
+    rows,
+    rowsPerPdfPage: 22,
+    highlightedRowIndices,
+  };
+}
+

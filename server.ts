@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
@@ -72,6 +73,36 @@ export const SCHOOL_COORDS = {
 // Server-authoritative live state keyed by driverId
 const fleetState = new Map<string, LiveBusState>();
 
+// Persistent student -> driverId ('NONE' for unassigned) overrides managed by Admin Bus Control
+const BUS_ASSIGNMENTS_DIR = path.resolve(process.cwd(), 'server-data');
+const BUS_ASSIGNMENTS_FILE = path.join(BUS_ASSIGNMENTS_DIR, 'bus-assignments.json');
+
+function loadBusAssignmentsFromDisk(): Record<string, string> {
+  try {
+    if (fs.existsSync(BUS_ASSIGNMENTS_FILE)) {
+      const raw = fs.readFileSync(BUS_ASSIGNMENTS_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, string>;
+      }
+    }
+  } catch {
+    // Fallback to empty overrides if file is unreadable
+  }
+  return {};
+}
+
+function saveBusAssignmentsToDisk(assignments: Record<string, string>) {
+  try {
+    fs.mkdirSync(BUS_ASSIGNMENTS_DIR, { recursive: true });
+    fs.writeFileSync(BUS_ASSIGNMENTS_FILE, JSON.stringify(assignments, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Could not persist bus-assignments.json:', err);
+  }
+}
+
+let busAssignments: Record<string, string> = loadBusAssignmentsFromDisk();
+
 function getOrCreateBus(driverId: string): LiveBusState {
   const existing = fleetState.get(driverId);
   if (existing) return existing;
@@ -118,7 +149,11 @@ async function startServer() {
   });
 
   app.get('/api/buses', (_req, res) => {
-    res.json({ buses: serializeFleet() });
+    res.json({ buses: serializeFleet(), busAssignments });
+  });
+
+  app.get('/api/bus-assignments', (_req, res) => {
+    res.json({ ok: true, assignments: busAssignments });
   });
 
   const server = http.createServer(app);
@@ -135,8 +170,62 @@ async function startServer() {
     }
   }
 
+  app.put('/api/bus-assignments', (req, res) => {
+    const body = req.body as
+      | { studentId?: string; driverId?: string | null; updates?: Array<{ studentId: string; driverId: string | null }>; assignments?: Record<string, string> }
+      | undefined;
+
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({ ok: false, error: 'Invalid payload' });
+    }
+
+    if (body.assignments && typeof body.assignments === 'object' && !Array.isArray(body.assignments)) {
+      const cleaned: Record<string, string> = {};
+      for (const [sid, did] of Object.entries(body.assignments)) {
+        if (typeof sid === 'string' && sid.trim() && typeof did === 'string' && did.trim() && did !== 'DEFAULT') {
+          cleaned[sid.trim()] = did.trim();
+        }
+      }
+      busAssignments = cleaned;
+    } else if (Array.isArray(body.updates)) {
+      const next = { ...busAssignments };
+      for (const item of body.updates) {
+        if (!item?.studentId || typeof item.studentId !== 'string') continue;
+        const sid = item.studentId.trim();
+        if (!item.driverId || item.driverId === 'DEFAULT') {
+          delete next[sid];
+        } else {
+          next[sid] = String(item.driverId).trim();
+        }
+      }
+      busAssignments = next;
+    } else if (typeof body.studentId === 'string' && body.studentId.trim()) {
+      const sid = body.studentId.trim();
+      const next = { ...busAssignments };
+      if (!body.driverId || body.driverId === 'DEFAULT') {
+        delete next[sid];
+      } else {
+        next[sid] = String(body.driverId).trim();
+      }
+      busAssignments = next;
+    } else {
+      return res.status(400).json({ ok: false, error: 'Missing studentId or updates' });
+    }
+
+    saveBusAssignmentsToDisk(busAssignments);
+    broadcast({ type: 'bus_assignments_update', assignments: busAssignments });
+    return res.json({ ok: true, assignments: busAssignments });
+  });
+
+  app.post('/api/bus-assignments/reset', (_req, res) => {
+    busAssignments = {};
+    saveBusAssignmentsToDisk(busAssignments);
+    broadcast({ type: 'bus_assignments_update', assignments: busAssignments });
+    return res.json({ ok: true, assignments: busAssignments });
+  });
+
   wss.on('connection', (ws) => {
-    ws.send(JSON.stringify({ type: 'snapshot', buses: serializeFleet() }));
+    ws.send(JSON.stringify({ type: 'snapshot', buses: serializeFleet(), busAssignments }));
 
     ws.on('message', (raw) => {
       try {
@@ -144,7 +233,7 @@ async function startServer() {
         if (!msg || typeof msg !== 'object') return;
 
         if (msg.type === 'subscribe') {
-          ws.send(JSON.stringify({ type: 'snapshot', buses: serializeFleet() }));
+          ws.send(JSON.stringify({ type: 'snapshot', buses: serializeFleet(), busAssignments }));
           return;
         }
 

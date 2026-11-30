@@ -35,12 +35,15 @@ import { StudentRecord } from '../data/importedStudents';
 import {
   ALL_BUS_STOPS,
   BUS_DRIVER_ROUTES,
+  BusAssignmentOverrides,
   BusDriverRoute,
   DEFAULT_SUPABASE_BUS_ID,
+  buildEffectiveBusDriverRoutes,
 } from '../data/busRoutes';
 import { ExamGradeKey, ExamScheduleRow } from '../data/examsSchedule';
 import { LiveBusState } from '../hooks/useBusTracking';
 import { LiveBusMap } from './LiveBusMap';
+import { BusControlPanel } from './BusControlPanel';
 import { ExamsScheduleView } from './ExamsScheduleView';
 import { BehaviourReportCard } from './BehaviourReportCard';
 import { AttendanceReportView } from './AttendanceReportView';
@@ -123,6 +126,10 @@ interface AdminSummaryPanelProps {
   ) => void;
   onToggleAttendanceHoliday: (dateIso: string) => void;
   onUpdateAttendanceEnglishName: (studentId: string, nameEn: string) => void;
+  busAssignments: BusAssignmentOverrides;
+  onChangeStudentBus: (studentId: string, driverId: string) => void;
+  onBulkChangeStudentBus: (updates: Array<{ studentId: string; driverId: string }>) => void;
+  onResetBusAssignments: () => void;
   onExportStudentsCsv: () => void;
   onSignOut: () => void;
 }
@@ -201,10 +208,14 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
   onBulkFillAttendanceDayPresent,
   onToggleAttendanceHoliday,
   onUpdateAttendanceEnglishName,
+  busAssignments,
+  onChangeStudentBus,
+  onBulkChangeStudentBus,
+  onResetBusAssignments,
   onExportStudentsCsv,
   onSignOut,
 }) => {
-  const [adminTab, setAdminTab] = useState<'summary' | 'students' | 'teachers' | 'buses' | 'class_control' | 'exams' | 'behaviour' | 'attendance' | 'export'>('summary');
+  const [adminTab, setAdminTab] = useState<'summary' | 'students' | 'teachers' | 'buses' | 'bus_control' | 'class_control' | 'exams' | 'behaviour' | 'attendance' | 'export'>('summary');
   const [selectedDriverId, setSelectedDriverId] = useState<string>('ALL');
   const [gradeFilter, setGradeFilter] = useState<string>('ALL');
   const [sectionFilter, setSectionFilter] = useState<string>('ALL');
@@ -239,6 +250,16 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
   };
 
   const gradeKeys = useMemo(() => Object.keys(schoolStructure), [schoolStructure]);
+
+  const effectiveBusRoutes = useMemo(
+    () => buildEffectiveBusDriverRoutes(students, busAssignments),
+    [students, busAssignments]
+  );
+
+  const effectiveAllBusStops = useMemo(
+    () => effectiveBusRoutes.flatMap((d) => d.stops),
+    [effectiveBusRoutes]
+  );
 
   // Compute live class summaries across all 16 sections & all official subjects
   const classSummaries = useMemo<ClassSummaryRow[]>(() => {
@@ -701,6 +722,25 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                 : language === 'ar'
                 ? `حافلات المدرسة (${BUS_DRIVER_ROUTES.length})`
                 : `Live Buses (${BUS_DRIVER_ROUTES.length})`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminTab('bus_control')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              adminTab === 'bus_control'
+                ? 'bg-[#0087A5] text-white shadow-xs'
+                : 'text-[#454A87] hover:bg-[#F5F6FF]'
+            }`}
+          >
+            <Bus className="w-4 h-4 text-[#FF7F2A]" />
+            <span>
+              {language === 'ku'
+                ? 'کۆنترۆلا باسان'
+                : language === 'ar'
+                ? 'إدارة الحافلات'
+                : 'Bus Control'}
             </span>
           </button>
 
@@ -1345,10 +1385,10 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
         const selectedDriver: BusDriverRoute | null =
           selectedDriverId === 'ALL'
             ? null
-            : BUS_DRIVER_ROUTES.find((d) => d.id === selectedDriverId) || null;
+            : effectiveBusRoutes.find((d) => d.id === selectedDriverId) || null;
 
         const bus1Live = liveBuses[DEFAULT_SUPABASE_BUS_ID];
-        const fleetMarkers = BUS_DRIVER_ROUTES.map((driver) => ({
+        const fleetMarkers = effectiveBusRoutes.map((driver) => ({
           driver,
           state: liveBuses[driver.id],
         })).filter(
@@ -1366,18 +1406,18 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
               id: DEFAULT_SUPABASE_BUS_ID,
               code: 'BUS-1',
               pin: '',
-              name: BUS_DRIVER_ROUTES[0]?.name || 'Bus 1 Live GPS',
+              name: effectiveBusRoutes[0]?.name || 'Bus 1 Live GPS',
               nameEn: 'Bus 1 (Supabase Live GPS)',
               routeLabel: 'Live Supabase Realtime Tracker',
               routeLabelArKu: 'التتبع المباشر عبر Supabase',
-              stops: BUS_DRIVER_ROUTES[0]?.stops || [],
+              stops: effectiveBusRoutes[0]?.stops || [],
             },
             state: bus1Live,
           });
         }
 
         const activeBusCount =
-          BUS_DRIVER_ROUTES.filter((d) => liveBuses[d.id]?.active).length +
+          effectiveBusRoutes.filter((d) => liveBuses[d.id]?.active).length +
           (bus1Live?.active ? 1 : 0);
 
         const selectedBusState = selectedDriver
@@ -1405,19 +1445,27 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                     </span>
                   </h3>
                   <p className="text-xs text-[#6B70A6]">
-                    {activeBusCount} / {BUS_DRIVER_ROUTES.length} active buses • {wsConnected ? 'Real-Time Feed Connected' : 'Connecting...'}
+                    {activeBusCount} / {effectiveBusRoutes.length} active buses • {wsConnected ? 'Real-Time Feed Connected' : 'Connecting...'}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAdminTab('bus_control')}
+                    className="px-3 py-1.5 rounded-xl bg-[#FFF2E8] border border-[#FFD6B8] hover:bg-[#FFE6D3] text-[#C85300] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Bus className="w-3.5 h-3.5" />
+                    <span>Arrange Students (Bus Control)</span>
+                  </button>
                   <MapPin className="w-3.5 h-3.5 text-[#0087A5]" />
                   <select
                     value={selectedDriverId}
                     onChange={(e) => setSelectedDriverId(e.target.value)}
                     className="bg-[#F5F6FF] border border-[#E1E9FF] rounded-xl px-3 py-1.5 text-xs font-bold text-[#1A1D4E] focus:outline-none focus:ring-2 focus:ring-[#0087A5]"
                   >
-                    <option value="ALL">All Buses &amp; Student Pins ({ALL_BUS_STOPS.length} stops)</option>
-                    {BUS_DRIVER_ROUTES.map((d) => (
+                    <option value="ALL">All Buses &amp; Student Pins ({effectiveAllBusStops.length} stops)</option>
+                    {effectiveBusRoutes.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.code} — {d.name} ({d.stops.length} stops)
                       </option>
@@ -1427,7 +1475,7 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
               </div>
 
               <LiveBusMap
-                stops={selectedDriver ? selectedDriver.stops : ALL_BUS_STOPS}
+                stops={selectedDriver ? selectedDriver.stops : effectiveAllBusStops}
                 busState={selectedBusState}
                 driverName={selectedDriver?.name}
                 driverCode={selectedDriver?.code}
@@ -1442,7 +1490,7 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
             <div className="bg-white border border-[#E1E9FF] rounded-3xl p-5 sm:p-6 shadow-[0_6px_20px_rgba(0,135,165,0.05)] space-y-4">
               <div className="pb-3 border-b border-[#E1E9FF]">
                 <h3 className="text-base font-bold text-[#1A1D4E]">
-                  School Bus Drivers & Portal Credentials ({BUS_DRIVER_ROUTES.length} Routes)
+                  School Bus Drivers & Portal Credentials ({effectiveBusRoutes.length} Routes)
                 </h3>
                 <p className="text-xs text-[#6B70A6]">
                   Drivers sign in via Driver Portal using their Bus Code (e.g. BUS-01) or Name + Driver PIN
@@ -1464,7 +1512,7 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E1E9FF]">
-                    {BUS_DRIVER_ROUTES.map((drv) => {
+                    {effectiveBusRoutes.map((drv) => {
                       const st = liveBuses[drv.id];
                       const statuses = st?.studentStatuses || {};
                       const boardedCount = Object.values(statuses).filter((v) => v === 'boarded').length;
@@ -1510,6 +1558,22 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
           </div>
         );
        })()}
+
+      {/* ======================================================== */}
+      {/* ADMIN TAB 4B: BUS CONTROL (BUS-BY-BUS ARRANGEMENT)       */}
+      {/* ======================================================== */}
+      {adminTab === 'bus_control' && (
+        <BusControlPanel
+          students={students}
+          busAssignments={busAssignments}
+          gradeKeys={gradeKeys}
+          language={language}
+          onSelectModalStudent={onSelectModalStudent}
+          onChangeStudentBus={onChangeStudentBus}
+          onBulkChangeStudentBus={onBulkChangeStudentBus}
+          onResetBusAssignments={onResetBusAssignments}
+        />
+      )}
 
       {/* ======================================================== */}
       {/* ADMIN TAB 5: CLASS CONTROL SECTION                       */}
@@ -1980,6 +2044,7 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
           schoolLogoUrl,
           gradeFilter: exportGradeScope,
           classFilter: exportClassScope,
+          busAssignments,
         };
 
         const runExcel = (key: AdminExportDatasetKey | 'ALL') => {
@@ -2138,7 +2203,7 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
             title: 'Student Locations & Bus Stops',
             titleKu: 'جهێن قوتابیان و نەخشە',
             titleAr: 'مواقع الطلاب ومحطات الحافلات',
-            countLabel: `${ALL_BUS_STOPS.length} Mapped Stops`,
+            countLabel: `${effectiveAllBusStops.length || ALL_BUS_STOPS.length} Mapped Stops`,
             description:
               'Bus route, driver name, stop order, student names, latitude & longitude coordinates, and Google Maps links.',
             icon: <MapPin className="w-5 h-5 text-[#00A887]" />,
@@ -2151,9 +2216,20 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
             titleAr: 'السائقون وأسطول الحافلات',
             countLabel: `${BUS_DRIVER_ROUTES.length} Bus Routes`,
             description:
-              'Driver names (KU/AR & EN), bus codes, driver PINs, route coverage, total stops, and live GPS status.',
+              'Driver names (KU/AR & EN), bus codes, driver PINs, route coverage, total stops, student names summary, and live GPS status.',
             icon: <Bus className="w-5 h-5 text-[#1A1D4E]" />,
             accentBg: 'bg-[#EEF0FF]',
+          },
+          {
+            key: 'bus_rosters',
+            title: 'Drivers & Bus Student Names',
+            titleKu: 'شوفێر و ناڤێن قوتابیێن د باسان دا',
+            titleAr: 'السائقون وأسماء الطلاب في كل باص',
+            countLabel: `${BUS_DRIVER_ROUTES.length} Buses • Per-Bus Rosters`,
+            description:
+              'Download each driver paired with the full numbered list of student names assigned to their bus (separate Excel sheet & PDF section per bus).',
+            icon: <Users className="w-5 h-5 text-[#0087A5]" />,
+            accentBg: 'bg-[#E1F3F7]',
           },
           {
             key: 'class_summary',
