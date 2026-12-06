@@ -92,8 +92,19 @@ import {
 } from './data/schoolCalendar';
 import {
   OFFICIAL_SEMESTER_ONE_SECOND_EXAMS,
+  ArchivedExamScheduleEntry,
   ExamGradeKey,
   ExamScheduleRow,
+  ExamScheduleVisibilityMode,
+  EXAM_SCHEDULE_STORAGE_KEY,
+  areAllExamsCompleted,
+  buildArchiveEntryFromRows,
+  getWeekdayLabelsFromIso,
+  isExamsHiddenFromPortals,
+  loadStoredExamArchive,
+  loadStoredExamVisibilityMode,
+  saveStoredExamArchive,
+  saveStoredExamVisibilityMode,
 } from './data/examsSchedule';
 import {
   TeacherClassAssignment,
@@ -131,7 +142,14 @@ import { ExamsScheduleView } from './components/ExamsScheduleView';
 import { FoodMenuView } from './components/FoodMenuView';
 import { BehaviourReportCard } from './components/BehaviourReportCard';
 import { AttendanceReportView } from './components/AttendanceReportView';
+import { A4PaperPreviewFrame, OfficialReportCard } from './components/OfficialReportCard';
 import { exportBehaviourReportPdf, printBehaviourReport } from './lib/behaviourPdf';
+import { exportReportCardsPdf, printSingleReportCardElement } from './lib/reportCardPdf';
+import {
+  StudentReportCardOverride,
+  loadStoredReportCardOverrides,
+  saveStoredReportCardOverrides,
+} from './data/reportCards';
 import {
   BEHAVIOUR_MONTHS,
   MonthlyBehaviourReport,
@@ -145,11 +163,18 @@ import {
   ATTENDANCE_MONTHS,
   AttendanceCode,
   AttendanceMonthRecord,
+  calcStudentMonthCounts,
   calcStudentYearCounts,
+  ensureOfficialBaselineDailyRecords,
+  getDefaultAttendanceMonthKey,
+  getWeekdayShort,
   isCountableAttendanceDay,
+  isPreStartSeptemberDay,
+  isWeekendFridayOrSaturday,
   loadStoredAttendanceEnNames,
   loadStoredAttendanceHolidays,
   loadStoredAttendanceRecords,
+  makeAttendanceDateIso,
   makeAttendanceRecordKey,
   saveStoredAttendanceEnNames,
   saveStoredAttendanceHolidays,
@@ -414,10 +439,10 @@ export default function App() {
     });
   };
 
-  // Official Exams Schedule (with optional Admin edits saved to localStorage)
+  // Official Exams Schedule (with optional Admin edits, auto-hide & Admin Archive)
   const [examRows, setExamRows] = useState<ExamScheduleRow[]>(() => {
     try {
-      const saved = localStorage.getItem('dasinya_exam_schedule_v2');
+      const saved = localStorage.getItem(EXAM_SCHEDULE_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -425,6 +450,29 @@ export default function App() {
     } catch {}
     return OFFICIAL_SEMESTER_ONE_SECOND_EXAMS;
   });
+  const [examVisibilityMode, setExamVisibilityMode] = useState<ExamScheduleVisibilityMode>(() =>
+    loadStoredExamVisibilityMode()
+  );
+  const [archivedExams, setArchivedExams] = useState<ArchivedExamScheduleEntry[]>(() =>
+    loadStoredExamArchive(examRows)
+  );
+
+  const examsHiddenFromPortals = useMemo(
+    () => isExamsHiddenFromPortals(examRows, examVisibilityMode),
+    [examRows, examVisibilityMode]
+  );
+
+  useEffect(() => {
+    if (areAllExamsCompleted(examRows) && examRows.length > 0) {
+      const autoEntry = buildArchiveEntryFromRows(examRows, 'auto_completed');
+      setArchivedExams((prev) => {
+        if (prev.some((e) => e.id === autoEntry.id)) return prev;
+        const next = [autoEntry, ...prev];
+        saveStoredExamArchive(next);
+        return next;
+      });
+    }
+  }, [examRows]);
 
   const handleUpdateExamCell = (rowId: string, grade: ExamGradeKey, value: string) => {
     setExamRows((prev) => {
@@ -440,7 +488,26 @@ export default function App() {
           : row
       );
       try {
-        localStorage.setItem('dasinya_exam_schedule_v2', JSON.stringify(next));
+        localStorage.setItem(EXAM_SCHEDULE_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleUpdateExamDate = (rowId: string, newDate: string) => {
+    const weekday = getWeekdayLabelsFromIso(newDate);
+    setExamRows((prev) => {
+      const next = prev.map((row) =>
+        row.id === rowId
+          ? {
+              ...row,
+              date: newDate,
+              ...(weekday || {}),
+            }
+          : row
+      );
+      try {
+        localStorage.setItem(EXAM_SCHEDULE_STORAGE_KEY, JSON.stringify(next));
       } catch {}
       return next;
     });
@@ -449,8 +516,47 @@ export default function App() {
   const handleResetExamSchedule = () => {
     setExamRows(OFFICIAL_SEMESTER_ONE_SECOND_EXAMS);
     try {
-      localStorage.removeItem('dasinya_exam_schedule_v2');
+      localStorage.removeItem(EXAM_SCHEDULE_STORAGE_KEY);
     } catch {}
+  };
+
+  const handleChangeExamVisibilityMode = (mode: ExamScheduleVisibilityMode) => {
+    setExamVisibilityMode(mode);
+    saveStoredExamVisibilityMode(mode);
+  };
+
+  const handleArchiveCurrentExams = () => {
+    const entry = buildArchiveEntryFromRows(examRows, 'manual');
+    const uniqueEntry: ArchivedExamScheduleEntry = {
+      ...entry,
+      id: `${entry.id}-${Date.now()}`,
+    };
+    setArchivedExams((prev) => {
+      const next = [uniqueEntry, ...prev];
+      saveStoredExamArchive(next);
+      return next;
+    });
+    setExamVisibilityMode('archived');
+    saveStoredExamVisibilityMode('archived');
+  };
+
+  const handleRestoreArchivedExam = (archiveId: string) => {
+    const found = archivedExams.find((e) => e.id === archiveId);
+    if (!found) return;
+    setExamRows(found.rows);
+    try {
+      localStorage.setItem(EXAM_SCHEDULE_STORAGE_KEY, JSON.stringify(found.rows));
+    } catch {}
+    setExamVisibilityMode('active');
+    saveStoredExamVisibilityMode('active');
+  };
+
+  const handleDeleteArchivedExam = (archiveId: string) => {
+    setArchivedExams((prev) => {
+      const next = prev.filter((e) => e.id !== archiveId);
+      saveStoredExamArchive(next);
+      return next;
+    });
   };
 
   const [language, setLanguage] = useState<Language>('en');
@@ -514,8 +620,8 @@ export default function App() {
     getDefaultBehaviourMonthKey()
   );
 
-  // Mentor Behaviour & Attendance Editor state (strictly accessible only by each class's assigned Mentor)
-  const [teacherPortalView, setTeacherPortalView] = useState<'marks' | 'behaviour' | 'attendance'>('marks');
+  // Mentor Behaviour, Attendance & Active Exams view state (Exams hidden automatically after done)
+  const [teacherPortalView, setTeacherPortalView] = useState<'marks' | 'behaviour' | 'attendance' | 'exams'>('marks');
   const [mentorBehMonthKey, setMentorBehMonthKey] = useState<string>(() =>
     getDefaultBehaviourMonthKey()
   );
@@ -536,6 +642,9 @@ export default function App() {
   );
   const [attendanceEnglishNames, setAttendanceEnglishNames] = useState<Record<string, string>>(() =>
     loadStoredAttendanceEnNames()
+  );
+  const [studentAttMonthKey, setStudentAttMonthKey] = useState<string>(() =>
+    getDefaultAttendanceMonthKey()
   );
 
   const handleUpdateAttendanceDay = (
@@ -706,6 +815,26 @@ export default function App() {
 
   // Quick modal for inspecting student marksheet in Staff/Teacher/Admin
   const [modalStudent, setModalStudent] = useState<StudentRecord | null>(null);
+  const [marksheetViewMode, setMarksheetViewMode] = useState<'official_card' | 'daily_table'>('official_card');
+  const [modalViewMode, setModalViewMode] = useState<'official_card' | 'daily_table'>('official_card');
+  const [reportCardOverrides, setReportCardOverrides] = useState<
+    Record<string, StudentReportCardOverride>
+  >(() => loadStoredReportCardOverrides());
+  const handleUpdateReportCardOverride = (
+    studentId: string,
+    nextVal: StudentReportCardOverride | null
+  ) => {
+    setReportCardOverrides((prev) => {
+      const updated = { ...prev };
+      if (!nextVal) {
+        delete updated[studentId];
+      } else {
+        updated[studentId] = nextVal;
+      }
+      saveStoredReportCardOverrides(updated);
+      return updated;
+    });
+  };
 
   // Translations dictionary for active language
   const t = useMemo(() => TRANSLATIONS[language], [language]);
@@ -805,7 +934,11 @@ export default function App() {
       if (!active || !res.ok) return;
       if (Object.keys(res.records).length > 0) {
         setAttendanceRecords((prev) => {
-          const merged = { ...prev, ...res.records };
+          const merged = ensureOfficialBaselineDailyRecords(
+            { ...prev, ...res.records },
+            students,
+            attendanceHolidays
+          );
           saveStoredAttendanceRecords(merged);
           return merged;
         });
@@ -2329,32 +2462,34 @@ export default function App() {
                   </div>
                 </button>
 
-                {/* 8. EXAMS SCHEDULE */}
-                <button
-                  onClick={() => setActivePortalTab('exams_schedule')}
-                  className="group bg-white border-2 border-[#E1E9FF] hover:border-[#1A1D4E] rounded-3xl p-6 text-left transition-all duration-200 hover:shadow-[0_16px_36px_rgba(26,29,78,0.16)] cursor-pointer flex flex-col justify-between min-h-[170px] hover:-translate-y-1 shadow-[0_6px_20px_rgba(0,135,165,0.05)]"
-                >
-                  <div className="flex items-start justify-between w-full mb-4">
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#1A1D4E] to-[#0087A5] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(26,29,78,0.35)] group-hover:scale-105 transition-transform">
-                      <ClipboardList className="w-7 h-7" />
+                {/* 8. EXAMS SCHEDULE (Hidden automatically once exams are finished/archived) */}
+                {!examsHiddenFromPortals && (
+                  <button
+                    onClick={() => setActivePortalTab('exams_schedule')}
+                    className="group bg-white border-2 border-[#E1E9FF] hover:border-[#1A1D4E] rounded-3xl p-6 text-left transition-all duration-200 hover:shadow-[0_16px_36px_rgba(26,29,78,0.16)] cursor-pointer flex flex-col justify-between min-h-[170px] hover:-translate-y-1 shadow-[0_6px_20px_rgba(0,135,165,0.05)]"
+                  >
+                    <div className="flex items-start justify-between w-full mb-4">
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#1A1D4E] to-[#0087A5] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(26,29,78,0.35)] group-hover:scale-105 transition-transform">
+                        <ClipboardList className="w-7 h-7" />
+                      </div>
+                      <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#EEF0FF] text-[#1A1D4E]">
+                        08
+                      </span>
                     </div>
-                    <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#EEF0FF] text-[#1A1D4E]">
-                      08
-                    </span>
-                  </div>
-                  <div>
-                    <h4 className="text-base sm:text-lg font-bold text-[#1A1D4E] group-hover:text-[#0087A5] transition-colors mb-1">
-                      {language === 'ku' ? 'خشتەیێ ئەزموونان' : language === 'ar' ? 'جدول الامتحانات' : 'EXAMS SCHEDULE'}
-                    </h4>
-                    <p className="text-xs text-[#6B70A6] line-clamp-2">
-                      {language === 'ku'
-                        ? 'خشتەیێ ئەزموونێن دووەم (٢٠٪-٢٥٪) یێن وەرزێ ئێکێ بۆ هەمی پۆلان'
-                        : language === 'ar'
-                        ? 'جدول الامتحان الثاني (٢٠٪-٢٥٪) للفصل الدراسي الأول لجميع الصفوف'
-                        : 'Second (20%-25%) Exam of Semester One schedule starting 18/11/2026'}
-                    </p>
-                  </div>
-                </button>
+                    <div>
+                      <h4 className="text-base sm:text-lg font-bold text-[#1A1D4E] group-hover:text-[#0087A5] transition-colors mb-1">
+                        {language === 'ku' ? 'خشتەیێ ئەزموونان' : language === 'ar' ? 'جدول الامتحانات' : 'EXAMS SCHEDULE'}
+                      </h4>
+                      <p className="text-xs text-[#6B70A6] line-clamp-2">
+                        {language === 'ku'
+                          ? 'خشتەیێ ئەزموونێن دووەم (٢٠٪-٢٥٪) یێن وەرزێ ئێکێ بۆ هەمی پۆلان'
+                          : language === 'ar'
+                          ? 'جدول الامتحان الثاني (٢٠٪-٢٥٪) للفصل الدراسي الأول لجميع الصفوف'
+                          : 'Second (20%-25%) Exam of Semester One schedule starting 18/11/2026'}
+                      </p>
+                    </div>
+                  </button>
+                )}
 
                 {/* 9. ATTENDANCE REPORT 2026-2027 */}
                 <button
@@ -2459,14 +2594,16 @@ export default function App() {
                   >
                     {language === 'ku' ? 'باسا قوتابخانێ' : language === 'ar' ? 'حافلة المدرسة' : 'School Bus'}
                   </button>
-                  <button
-                    onClick={() => setActivePortalTab('exams_schedule')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      activePortalTab === 'exams_schedule' ? 'bg-[#1A1D4E] text-white shadow-xs' : 'text-[#454A87] hover:bg-[#E1E9FF]/60'
-                    }`}
-                  >
-                    {language === 'ku' ? 'خشتەیێ ئەزموونان' : language === 'ar' ? 'جدول الامتحانات' : 'Exams Schedule'}
-                  </button>
+                  {!examsHiddenFromPortals && (
+                    <button
+                      onClick={() => setActivePortalTab('exams_schedule')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                        activePortalTab === 'exams_schedule' ? 'bg-[#1A1D4E] text-white shadow-xs' : 'text-[#454A87] hover:bg-[#E1E9FF]/60'
+                      }`}
+                    >
+                      {language === 'ku' ? 'خشتەیێ ئەزموونان' : language === 'ar' ? 'جدول الامتحانات' : 'Exams Schedule'}
+                    </button>
+                  )}
                   <button
                     onClick={() => setActivePortalTab('attendance')}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
@@ -2543,25 +2680,125 @@ export default function App() {
               {/* ---------------------------------------------------- */}
               {activePortalTab === 'marksheet' && (
                 <div className="space-y-4">
-                  {/* Marksheet Action Strip */}
+                  {/* Marksheet & Official Report Card Action Strip */}
                   <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#E1E9FF] p-3.5 rounded-2xl shadow-xs print:hidden">
-                    <div className="flex items-center gap-2">
-                      <FileSpreadsheet className="w-5 h-5 text-[#0087A5]" />
-                      <span className="text-xs font-bold text-[#1A1D4E]">
-                        {isPrimary25 ? t.term1MarkOutOf25 : t.term1MarkOutOf20}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMarksheetViewMode('official_card')}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-all ${
+                          marksheetViewMode === 'official_card'
+                            ? 'bg-[#0E7B9C] text-white shadow-xs'
+                            : 'bg-[#F5F6FF] text-[#454A87] hover:bg-[#E1E9FF]'
+                        }`}
+                      >
+                        <Award className="w-4 h-4" />
+                        <span>
+                          {language === 'ku'
+                            ? 'کارناما فەرمی'
+                            : language === 'ar'
+                            ? 'الشهادة الرسمية'
+                            : 'Official Report Card'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMarksheetViewMode('daily_table')}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-all ${
+                          marksheetViewMode === 'daily_table'
+                            ? 'bg-[#0087A5] text-white shadow-xs'
+                            : 'bg-[#F5F6FF] text-[#454A87] hover:bg-[#E1E9FF]'
+                        }`}
+                      >
+                        <FileSpreadsheet className="w-4 h-4" />
+                        <span>
+                          {language === 'ku'
+                            ? 'خشتەیێ ڕۆژانە'
+                            : language === 'ar'
+                            ? 'سجل المتابعة التفصيلي'
+                            : 'Detailed Daily Record'}
+                        </span>
+                      </button>
                     </div>
-                    <button
-                      onClick={() => handleDownloadPdf('printable-marksheet')}
-                      disabled={isGeneratingPdf}
-                      className="px-4 py-2 bg-[#0087A5] hover:bg-[#00738D] text-white rounded-xl text-xs font-bold transition-all shadow-[0_4px_12px_rgba(0,135,165,0.3)] flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                    >
-                      {isGeneratingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                      <span>{t.downloadPdf}</span>
-                    </button>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {marksheetViewMode === 'official_card' ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              printSingleReportCardElement('printable-official-report-card')
+                            }
+                            className="px-3 py-2 bg-[#F5F6FF] hover:bg-[#E1E9FF] border border-[#D8E1FF] text-[#1A1D4E] rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>{language === 'ku' ? 'چاپکرن' : language === 'ar' ? 'طباعة' : 'Print'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isGeneratingPdf}
+                            onClick={async () => {
+                              if (!currentStudent || isGeneratingPdf) return;
+                              setIsGeneratingPdf(true);
+                              try {
+                                await exportReportCardsPdf({
+                                  students: [currentStudent],
+                                  dailyRecords,
+                                  gradeCurriculum: GRADE_CURRICULUM,
+                                  overridesByStudent: reportCardOverrides,
+                                  schoolLogoUrl: SCHOOL_LOGO_URL,
+                                });
+                              } finally {
+                                setIsGeneratingPdf(false);
+                              }
+                            }}
+                            className="px-4 py-2 bg-[#0E7B9C] hover:bg-[#0B6580] text-white rounded-xl text-xs font-bold transition-all shadow-[0_4px_12px_rgba(14,123,156,0.28)] flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                          >
+                            {isGeneratingPdf ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Download className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {language === 'ku'
+                                ? 'داگرتنا کارنامێ (PDF)'
+                                : language === 'ar'
+                                ? 'تنزيل الشهادة (PDF)'
+                                : 'Download Report Card PDF'}
+                            </span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => handleDownloadPdf('printable-marksheet')}
+                          disabled={isGeneratingPdf}
+                          className="px-4 py-2 bg-[#0087A5] hover:bg-[#00738D] text-white rounded-xl text-xs font-bold transition-all shadow-[0_4px_12px_rgba(0,135,165,0.3)] flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                          {isGeneratingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                          <span>{t.downloadPdf}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Printable Marksheet Container */}
+                  {/* Official Ministry Report Card Template Preview (Exact A4 fitted to screen) */}
+                  {marksheetViewMode === 'official_card' && (
+                    <div className="bg-[#EEF4F7] border border-[#D8E1FF] rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 shadow-[0_6px_24px_rgba(0,135,165,0.06)]">
+                      <A4PaperPreviewFrame>
+                        <OfficialReportCard
+                          elementId="printable-official-report-card"
+                          student={currentStudent}
+                          dailyRecords={dailyRecords}
+                          gradeCurriculum={GRADE_CURRICULUM}
+                          override={reportCardOverrides[currentStudent.id]}
+                          schoolLogoUrl={SCHOOL_LOGO_URL}
+                        />
+                      </A4PaperPreviewFrame>
+                    </div>
+                  )}
+
+                  {/* Printable Detailed Marksheet Container */}
+                  {marksheetViewMode === 'daily_table' && (
                   <div id="printable-marksheet" className="bg-white border border-[#E1E9FF] rounded-2xl sm:rounded-3xl p-3.5 sm:p-8 shadow-[0_6px_24px_rgba(0,135,165,0.06)] space-y-5 sm:space-y-6 w-full max-w-full overflow-hidden">
                     {/* Marksheet Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#E1E9FF] pb-4 sm:pb-5 gap-3">
@@ -2653,6 +2890,7 @@ export default function App() {
                       </div>
                     </div>
                   </div>
+                  )}
                 </div>
               )}
 
@@ -3555,9 +3793,9 @@ export default function App() {
                 );
               })()}
               {/* ---------------------------------------------------- */}
-              {/* SECTION 8: EXAMS SCHEDULE                            */}
+              {/* SECTION 8: EXAMS SCHEDULE (Hidden once completed)    */}
               {/* ---------------------------------------------------- */}
-              {activePortalTab === 'exams_schedule' && (
+              {activePortalTab === 'exams_schedule' && !examsHiddenFromPortals && (
                 <ExamsScheduleView
                   language={language}
                   isRtl={isRtl}
@@ -3627,6 +3865,147 @@ export default function App() {
                       </div>
                     </div>
 
+                    {/* Daily Attendance Table for Selected Month */}
+                    {(() => {
+                      const activeAttMonth =
+                        ATTENDANCE_MONTHS.find((m) => m.key === studentAttMonthKey) ||
+                        ATTENDANCE_MONTHS[2] ||
+                        ATTENDANCE_MONTHS[0];
+                      const monthRec =
+                        attendanceRecords[makeAttendanceRecordKey(currentStudent.id, activeAttMonth.key)];
+                      const monthDaysArr = Array.from(
+                        { length: activeAttMonth.daysCount },
+                        (_, idx) => idx + 1
+                      );
+                      const mCounts = calcStudentMonthCounts(
+                        monthRec,
+                        activeAttMonth.key,
+                        attendanceHolidays,
+                        currentStudent.id
+                      );
+
+                      return (
+                        <div className="space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                              <h4 className="text-sm font-black text-[#1A1D4E]">
+                                {language === 'ku'
+                                  ? 'تۆمارا رۆژانە یا ئامادەبوونێ'
+                                  : language === 'ar'
+                                  ? 'جدول الحضور اليومي'
+                                  : 'Daily Attendance Record Table'}
+                              </h4>
+                              <p className="text-[11px] text-[#6B70A6]">
+                                P = {mCounts.P} • A = {mCounts.A} • L = {mCounts.L}
+                              </p>
+                            </div>
+                            <select
+                              value={activeAttMonth.key}
+                              onChange={(e) => setStudentAttMonthKey(e.target.value)}
+                              className="bg-[#F5F6FF] border border-[#E1E9FF] rounded-xl px-3 py-1.5 text-xs font-bold text-[#1A1D4E] focus:outline-none focus:ring-2 focus:ring-[#0087A5]"
+                            >
+                              {ATTENDANCE_MONTHS.map((m) => (
+                                <option key={m.key} value={m.key}>
+                                  {language === 'ku'
+                                    ? m.labelKu
+                                    : language === 'ar'
+                                    ? m.labelAr
+                                    : m.labelEn}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div dir="ltr" className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
+                            <table className="w-max min-w-full text-xs border-collapse">
+                              <thead>
+                                <tr className="bg-[#1A1D4E] text-white">
+                                  {monthDaysArr.map((d) => {
+                                    const preStart = isPreStartSeptemberDay(activeAttMonth.key, d);
+                                    const wknd = isWeekendFridayOrSaturday(activeAttMonth.key, d);
+                                    const iso = makeAttendanceDateIso(activeAttMonth.key, d);
+                                    const isHoliday = Boolean(attendanceHolidays[iso]);
+                                    const wk = getWeekdayShort(activeAttMonth.key, d);
+                                    const bg = preStart
+                                      ? 'bg-slate-700 text-slate-300'
+                                      : isHoliday
+                                      ? 'bg-sky-800 text-sky-100'
+                                      : wknd
+                                      ? 'bg-slate-500 text-slate-100'
+                                      : 'bg-[#1A1D4E]';
+                                    return (
+                                      <th
+                                        key={d}
+                                        className={`${bg} px-1.5 py-1.5 text-center border-r border-white/15 min-w-[32px]`}
+                                      >
+                                        <div className="text-[10px] font-black">{d}</div>
+                                        <div className="text-[9px] opacity-80">{wk}</div>
+                                      </th>
+                                    );
+                                  })}
+                                  <th className="px-2 py-1.5 bg-rose-700 text-center font-black border-r border-white/15">
+                                    A
+                                  </th>
+                                  <th className="px-2 py-1.5 bg-amber-600 text-center font-black border-r border-white/15">
+                                    L
+                                  </th>
+                                  <th className="px-2 py-1.5 bg-emerald-700 text-center font-black">
+                                    P
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr>
+                                  {monthDaysArr.map((d) => {
+                                    const preStart = isPreStartSeptemberDay(activeAttMonth.key, d);
+                                    const wknd = isWeekendFridayOrSaturday(activeAttMonth.key, d);
+                                    const iso = makeAttendanceDateIso(activeAttMonth.key, d);
+                                    const isHoliday = Boolean(attendanceHolidays[iso]);
+                                    const code = monthRec?.days?.[String(d)] || '';
+                                    let cellCls = 'bg-white text-[#8C90C2]';
+                                    let label: string = code || '·';
+                                    if (preStart) {
+                                      cellCls = 'bg-slate-600 text-slate-300';
+                                      label = '—';
+                                    } else if (isHoliday) {
+                                      cellCls = 'bg-sky-100 text-sky-700 font-bold';
+                                      label = 'H';
+                                    } else if (code === 'A') {
+                                      cellCls = 'bg-rose-200 text-rose-900 font-black';
+                                    } else if (code === 'L') {
+                                      cellCls = 'bg-amber-200 text-amber-900 font-black';
+                                    } else if (code === 'P') {
+                                      cellCls = 'bg-emerald-200 text-emerald-900 font-black';
+                                    } else if (wknd) {
+                                      cellCls = 'bg-slate-200/80 text-slate-500';
+                                      label = 'W';
+                                    }
+                                    return (
+                                      <td
+                                        key={d}
+                                        className={`${cellCls} py-2 text-center font-mono text-[11px] border-r border-[#E1E9FF]`}
+                                      >
+                                        {label}
+                                      </td>
+                                    );
+                                  })}
+                                  <td className="px-2.5 py-2 text-center font-mono font-black bg-rose-50 text-rose-800 border-r border-[#E1E9FF]">
+                                    {mCounts.A}
+                                  </td>
+                                  <td className="px-2.5 py-2 text-center font-mono font-black bg-amber-50 text-amber-800 border-r border-[#E1E9FF]">
+                                    {mCounts.L}
+                                  </td>
+                                  <td className="px-2.5 py-2 text-center font-mono font-black bg-emerald-50 text-emerald-800">
+                                    {mCounts.P}
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {/* Month-by-Month Breakdown Table */}
                     <div className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
                       <table className="w-full text-xs border-collapse">
@@ -3688,11 +4067,13 @@ export default function App() {
       {selectedPortal === 'teacher' && isPortalAuthenticated && authStaff && (() => {
         const teacherAssignments = authStaff.assignedClasses || [];
         const mentorClass = authStaff.mentorClass || null;
-        const activeView: 'marks' | 'behaviour' | 'attendance' =
+        const activeView: 'marks' | 'behaviour' | 'attendance' | 'exams' =
           mentorClass && teacherPortalView === 'behaviour'
             ? 'behaviour'
             : mentorClass && teacherPortalView === 'attendance'
             ? 'attendance'
+            : !examsHiddenFromPortals && teacherPortalView === 'exams'
+            ? 'exams'
             : 'marks';
 
         const activeAssignment =
@@ -3861,8 +4242,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Mode Switcher Bar (ONLY visible if this Teacher is a designated Class Mentor) */}
-          {mentorClass && (
+          {/* Mode Switcher Bar (Mentor sections + Active Exams when not completed/archived) */}
+          {(mentorClass || !examsHiddenFromPortals) && (
             <div className="flex flex-wrap items-center gap-2.5 print:hidden">
               <button
                 type="button"
@@ -3883,43 +4264,68 @@ export default function App() {
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setTeacherPortalView('behaviour')}
-                className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer border ${
-                  activeView === 'behaviour'
-                    ? 'bg-[#5B35A8] text-white border-[#5B35A8] shadow-sm'
-                    : 'bg-white text-[#5B35A8] border-[#D8CEFA] hover:bg-[#F3EEFF]'
-                }`}
-              >
-                <Heart className="w-4 h-4" />
-                <span>
-                  {language === 'ku'
-                    ? `راپۆرتا رەوشتی — پۆلا ${mentorClass.classCode}`
-                    : language === 'ar'
-                    ? `تقرير السلوك الشهري — صف ${mentorClass.classCode}`
-                    : `Mentor Behaviour Report (${mentorClass.classCode})`}
-                </span>
-              </button>
+              {mentorClass && (
+                <button
+                  type="button"
+                  onClick={() => setTeacherPortalView('behaviour')}
+                  className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer border ${
+                    activeView === 'behaviour'
+                      ? 'bg-[#5B35A8] text-white border-[#5B35A8] shadow-sm'
+                      : 'bg-white text-[#5B35A8] border-[#D8CEFA] hover:bg-[#F3EEFF]'
+                  }`}
+                >
+                  <Heart className="w-4 h-4" />
+                  <span>
+                    {language === 'ku'
+                      ? `راپۆرتا رەوشتی — پۆلا ${mentorClass.classCode}`
+                      : language === 'ar'
+                      ? `تقرير السلوك الشهري — صف ${mentorClass.classCode}`
+                      : `Mentor Behaviour Report (${mentorClass.classCode})`}
+                  </span>
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setTeacherPortalView('attendance')}
-                className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer border ${
-                  activeView === 'attendance'
-                    ? 'bg-[#00A887] text-white border-[#00A887] shadow-sm'
-                    : 'bg-white text-[#00A887] border-[#B6EADF] hover:bg-[#E6FAF6]'
-                }`}
-              >
-                <CalendarCheck2 className="w-4 h-4" />
-                <span>
-                  {language === 'ku'
-                    ? `ئامادەبوونا پۆلێ — ${mentorClass.classCode}`
-                    : language === 'ar'
-                    ? `الحضور والغياب — صف ${mentorClass.classCode}`
-                    : `Class Attendance (${mentorClass.classCode})`}
-                </span>
-              </button>
+              {mentorClass && (
+                <button
+                  type="button"
+                  onClick={() => setTeacherPortalView('attendance')}
+                  className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer border ${
+                    activeView === 'attendance'
+                      ? 'bg-[#00A887] text-white border-[#00A887] shadow-sm'
+                      : 'bg-white text-[#00A887] border-[#B6EADF] hover:bg-[#E6FAF6]'
+                  }`}
+                >
+                  <CalendarCheck2 className="w-4 h-4" />
+                  <span>
+                    {language === 'ku'
+                      ? `ئامادەبوونا پۆلێ — ${mentorClass.classCode}`
+                      : language === 'ar'
+                      ? `الحضور والغياب — صف ${mentorClass.classCode}`
+                      : `Class Attendance (${mentorClass.classCode})`}
+                  </span>
+                </button>
+              )}
+
+              {!examsHiddenFromPortals && (
+                <button
+                  type="button"
+                  onClick={() => setTeacherPortalView('exams')}
+                  className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer border ${
+                    activeView === 'exams'
+                      ? 'bg-[#1A1D4E] text-white border-[#1A1D4E] shadow-sm'
+                      : 'bg-white text-[#1A1D4E] border-[#E1E9FF] hover:bg-[#F5F6FF]'
+                  }`}
+                >
+                  <ClipboardList className="w-4 h-4" />
+                  <span>
+                    {language === 'ku'
+                      ? 'خشتەیێ ئەزموونان'
+                      : language === 'ar'
+                      ? 'جدول الامتحانات'
+                      : 'Exams Schedule'}
+                  </span>
+                </button>
+              )}
             </div>
           )}
 
@@ -4365,6 +4771,18 @@ export default function App() {
               }}
             />
           )}
+          {/* MODE D: ACTIVE EXAMS SCHEDULE (Automatically hidden from Teachers once completed) */}
+          {!examsHiddenFromPortals && activeView === 'exams' && (
+            <ExamsScheduleView
+              language={language}
+              isRtl={isRtl}
+              schoolLogoUrl={SCHOOL_LOGO_URL}
+              highlightGrade={scopedGrade}
+              rows={examRows}
+              onDownloadPdf={handleDownloadPdf}
+              isGeneratingPdf={isGeneratingPdf}
+            />
+          )}
         </main>
         );
       })()}
@@ -4553,7 +4971,15 @@ export default function App() {
           onUpdateStudentClass={handleUpdateStudentClass}
           examRows={examRows}
           onUpdateExamCell={handleUpdateExamCell}
+          onUpdateExamDate={handleUpdateExamDate}
           onResetExamSchedule={handleResetExamSchedule}
+          examVisibilityMode={examVisibilityMode}
+          onChangeExamVisibilityMode={handleChangeExamVisibilityMode}
+          archivedExams={archivedExams}
+          onArchiveCurrentExams={handleArchiveCurrentExams}
+          onRestoreArchivedExam={handleRestoreArchivedExam}
+          onDeleteArchivedExam={handleDeleteArchivedExam}
+          examsHiddenFromPortals={examsHiddenFromPortals}
           schoolLogoUrl={SCHOOL_LOGO_URL}
           behaviourReports={behaviourReports}
           attendanceRecords={attendanceRecords}
@@ -4567,6 +4993,8 @@ export default function App() {
           onChangeStudentBus={setStudentBusAssignment}
           onBulkChangeStudentBus={bulkSetStudentBusAssignments}
           onResetBusAssignments={resetBusAssignments}
+          reportCardOverrides={reportCardOverrides}
+          onUpdateReportCardOverride={handleUpdateReportCardOverride}
           onExportStudentsCsv={handleExportCsv}
           onSignOut={handleSignOut}
         />
@@ -4674,7 +5102,69 @@ export default function App() {
               </button>
             </div>
 
-            {/* Official Daily Student Record Marksheet */}
+            {/* View Toggle & Official Report Card Download for Admin / Staff */}
+            {!isTeacherScope && (
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F6FF] border border-[#E1E9FF] rounded-2xl p-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setModalViewMode('official_card')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
+                      modalViewMode === 'official_card'
+                        ? 'bg-[#0E7B9C] text-white shadow-xs'
+                        : 'bg-white text-[#454A87] hover:bg-[#E1E9FF]'
+                    }`}
+                  >
+                    <Award className="w-3.5 h-3.5" />
+                    <span>Official Report Card</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalViewMode('daily_table')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
+                      modalViewMode === 'daily_table'
+                        ? 'bg-[#0087A5] text-white shadow-xs'
+                        : 'bg-white text-[#454A87] hover:bg-[#E1E9FF]'
+                    }`}
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>Detailed Daily Record</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isGeneratingPdf}
+                    onClick={async () => {
+                      if (isGeneratingPdf) return;
+                      setIsGeneratingPdf(true);
+                      try {
+                        await exportReportCardsPdf({
+                          students: [modalStudent],
+                          dailyRecords,
+                          gradeCurriculum: GRADE_CURRICULUM,
+                          overridesByStudent: reportCardOverrides,
+                          schoolLogoUrl: SCHOOL_LOGO_URL,
+                        });
+                      } finally {
+                        setIsGeneratingPdf(false);
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#0E7B9C] hover:bg-[#0B6580] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {isGeneratingPdf ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    <span>Download Report Card PDF</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Official Report Card OR Daily Student Record Marksheet */}
             {rows.length === 0 && isTeacherScope ? (
               <div className="p-6 text-center rounded-2xl bg-[#F5F6FF] border border-[#E1E9FF] text-xs font-bold text-[#454A87]">
                 {language === 'ku'
@@ -4682,6 +5172,19 @@ export default function App() {
                   : language === 'ar'
                   ? 'هذا الطالب غير مسجل ضمن صفك ومادتك المخصصة.'
                   : 'This student is not within your assigned class and subject.'}
+              </div>
+            ) : !isTeacherScope && modalViewMode === 'official_card' ? (
+              <div className="bg-[#EEF4F7] border border-[#D8E1FF] rounded-2xl p-2.5 sm:p-3">
+                <A4PaperPreviewFrame>
+                  <OfficialReportCard
+                    elementId="modal-official-report-card"
+                    student={modalStudent}
+                    dailyRecords={dailyRecords}
+                    gradeCurriculum={GRADE_CURRICULUM}
+                    override={reportCardOverrides[modalStudent.id]}
+                    schoolLogoUrl={SCHOOL_LOGO_URL}
+                  />
+                </A4PaperPreviewFrame>
               </div>
             ) : isG13 ? (
               <Grade13DailyRecordTable

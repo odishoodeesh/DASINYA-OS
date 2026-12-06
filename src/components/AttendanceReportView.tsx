@@ -7,7 +7,7 @@
  * auto-transliteration & Kurdish/Arabic standardization, and Excel/PDF exports.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck2,
   FileSpreadsheet,
@@ -147,6 +147,19 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
   const [exportBusy, setExportBusy] = useState<'excel' | 'pdf' | null>(null);
   const [exportProgress, setExportProgress] = useState<ExportPdfProgress | null>(null);
   const [exportNotice, setExportNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const sheetScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollSheetTo = (target: 'start' | 'mid' | 'end') => {
+    const el = sheetScrollRef.current;
+    if (!el) return;
+    if (target === 'start') {
+      el.scrollTo({ left: 0, behavior: 'smooth' });
+    } else if (target === 'mid') {
+      el.scrollTo({ left: Math.max(0, (el.scrollWidth - el.clientWidth) * 0.48), behavior: 'smooth' });
+    } else {
+      el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+    }
+  };
 
   const activeClass = useMemo(() => {
     if (lockedClass) return lockedClass;
@@ -719,9 +732,11 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             )}
 
             <div className="flex flex-wrap items-center gap-2">
-              {(activeMonth.key === '2026-10' || activeMonth.key === '2026-11') && (
+              {(activeMonth.key === '2026-09' ||
+                activeMonth.key === '2026-10' ||
+                activeMonth.key === '2026-11') && (
                 <span className="px-2.5 py-1 rounded-xl bg-[#E1F3F7] text-[#0087A5] text-[10px] font-extrabold border border-[#BBE5EE]">
-                  Oct &amp; Nov PDF Counts Loaded
+                  Daily P / A / L Loaded (Synced with PDF)
                 </span>
               )}
               <span className="text-[11px] font-bold text-[#6B70A6]">Month:</span>
@@ -739,19 +754,53 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </div>
           </div>
 
-          {/* Interactive Spreadsheet Table */}
-          <div className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
+          {/* Quick Horizontal Jump Bar for Daily Columns & End Totals */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFF] border border-[#E1E9FF] rounded-xl px-3 py-2 text-[11px]">
+            <span className="font-bold text-[#454A87]">
+              Showing Daily Grid ({activeMonth.labelEn} • Days 1–{activeMonth.daysCount}) &amp; Totals:
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => scrollSheetTo('start')}
+                className="px-2.5 py-1 rounded-lg bg-white border border-[#D8E1FF] hover:bg-[#E1E9FF] text-[#1A1D4E] font-bold cursor-pointer"
+              >
+                Days 1–15
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollSheetTo('mid')}
+                className="px-2.5 py-1 rounded-lg bg-white border border-[#D8E1FF] hover:bg-[#E1E9FF] text-[#1A1D4E] font-bold cursor-pointer"
+              >
+                Days 16–{activeMonth.daysCount}
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollSheetTo('end')}
+                className="px-2.5 py-1 rounded-lg bg-[#1A1D4E] text-white font-bold cursor-pointer hover:bg-[#2A2F72]"
+              >
+                Monthly &amp; Year Totals →
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Spreadsheet Table (Always LTR matrix with RTL text cells so sticky columns stay anchored cleanly) */}
+          <div
+            ref={sheetScrollRef}
+            dir="ltr"
+            className="overflow-x-auto border border-[#E1E9FF] rounded-2xl"
+          >
             <table className="w-max min-w-full border-collapse text-xs">
               <thead>
                 <tr className="bg-[#1A1D4E] text-white">
-                  <th className="sticky left-0 z-20 bg-[#1A1D4E] px-2.5 py-2 border-r border-white/15 text-center font-bold w-9">
+                  <th className="sticky left-0 z-20 bg-[#1A1D4E] px-2 py-2 border-r border-white/15 text-center font-bold w-9 min-w-[36px]">
                     #
                   </th>
-                  <th className="sticky left-9 z-20 bg-[#1A1D4E] px-3 py-2 border-r border-white/15 text-left font-bold min-w-[200px]">
+                  <th className="sticky left-[36px] z-20 bg-[#1A1D4E] px-2.5 py-2 border-r border-white/15 text-left font-bold min-w-[165px] max-w-[210px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.25)]">
                     Student Name (KU/AR)
                   </th>
-                  <th className="px-2.5 py-2 border-r border-white/15 text-left font-bold min-w-[165px]">
-                    English Name (Editable)
+                  <th className="px-2 py-2 border-r border-white/15 text-left font-bold min-w-[140px]">
+                    English Name
                   </th>
 
                   {monthDays.map((d) => {
@@ -769,7 +818,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                     return (
                       <th
                         key={d}
-                        className={`${thBg} px-1 py-1.5 border-r border-white/15 text-center min-w-[36px]`}
+                        className={`${thBg} px-0.5 py-1.5 border-r border-white/15 text-center min-w-[30px]`}
                       >
                         <div className="text-[10px] font-black leading-tight">{d}</div>
                         <div className="text-[9px] opacity-80 leading-tight">{wkLabel}</div>
@@ -834,19 +883,19 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
               <tbody className="divide-y divide-[#E1E9FF]">
                 {activeClassGridData.rows.map((row, rIdx) => (
                   <tr key={row.student.id} className="hover:bg-[#F8FAFF] transition-colors">
-                    <td className="sticky left-0 z-10 bg-white px-2.5 py-1.5 border-r border-[#E1E9FF] text-center font-mono text-[11px] font-bold text-[#6B70A6]">
+                    <td className="sticky left-0 z-10 bg-white px-2 py-1.5 border-r border-[#E1E9FF] text-center font-mono text-[11px] font-bold text-[#6B70A6] w-9 min-w-[36px]">
                       {row.index}
                     </td>
                     <td
                       dir="auto"
-                      className="sticky left-9 z-10 bg-white px-3 py-1.5 border-r border-[#E1E9FF] font-bold text-[#1A1D4E] whitespace-nowrap"
+                      className="sticky left-[36px] z-10 bg-white px-2.5 py-1.5 border-r border-[#E1E9FF] font-bold text-[#1A1D4E] whitespace-nowrap min-w-[165px] max-w-[210px] truncate shadow-[2px_0_5px_-2px_rgba(26,29,78,0.12)]"
                     >
-                      <div>{row.stdName}</div>
+                      <div className="truncate">{row.stdName}</div>
                       <div className="text-[10px] font-mono text-[#8C90C2]">
                         {row.student.rollNumber}
                       </div>
                     </td>
-                    <td className="px-2 py-1 border-r border-[#E1E9FF]">
+                    <td className="px-1.5 py-1 border-r border-[#E1E9FF]">
                       <input
                         type="text"
                         value={row.engName}
@@ -884,7 +933,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                           className={`border-r border-[#E1E9FF] p-0 text-center ${cellClass}`}
                         >
                           {preStart ? (
-                            <div className="w-9 h-8 flex items-center justify-center text-[10px] opacity-60">
+                            <div className="w-[30px] h-8 flex items-center justify-center text-[10px] opacity-60">
                               —
                             </div>
                           ) : (
@@ -909,7 +958,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                               onKeyDown={(e) => handleCellKeyDown(e, rIdx, d, row.student.id)}
                               onDoubleClick={() => cycleCellValue(row.student.id, d, val || undefined)}
                               title="Type A, L, or P (double-click to cycle)"
-                              className="w-9 h-8 text-center text-xs font-black uppercase bg-transparent focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#0087A5] cursor-pointer"
+                              className="w-[30px] h-8 text-center text-[11px] font-black uppercase bg-transparent focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#0087A5] cursor-pointer"
                             />
                           )}
                         </td>
@@ -956,13 +1005,13 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
 
                 {/* Class Totals Row under the last student */}
                 <tr className="bg-[#EEF3FF] font-black text-[#1A1D4E] border-t-2 border-[#0087A5]">
-                  <td className="sticky left-0 z-10 bg-[#EEF3FF] px-2.5 py-2.5 border-r border-[#CBD5E1] text-center">
+                  <td className="sticky left-0 z-10 bg-[#EEF3FF] px-2 py-2.5 border-r border-[#CBD5E1] text-center w-9 min-w-[36px]">
                     Σ
                   </td>
-                  <td className="sticky left-9 z-10 bg-[#EEF3FF] px-3 py-2.5 border-r border-[#CBD5E1]">
+                  <td className="sticky left-[36px] z-10 bg-[#EEF3FF] px-2.5 py-2.5 border-r border-[#CBD5E1] min-w-[165px] max-w-[210px] shadow-[2px_0_5px_-2px_rgba(26,29,78,0.12)]">
                     CLASS TOTALS ({activeClass.classCode})
                   </td>
-                  <td className="px-2.5 py-2.5 border-r border-[#CBD5E1] text-[11px] text-[#454A87]">
+                  <td className="px-2 py-2.5 border-r border-[#CBD5E1] text-[11px] text-[#454A87]">
                     {activeClassStudents.length} Students
                   </td>
                   {monthDays.map((d) => {
@@ -1028,7 +1077,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </p>
           </div>
 
-          <div className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
+          <div dir="ltr" className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="bg-[#1A1D4E] text-white">
@@ -1174,7 +1223,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
+          <div dir="ltr" className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="bg-[#1A1D4E] text-white">
@@ -1285,7 +1334,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
+          <div dir="ltr" className="overflow-x-auto border border-[#E1E9FF] rounded-2xl">
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="bg-rose-700 text-white">

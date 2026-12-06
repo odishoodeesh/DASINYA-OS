@@ -42,6 +42,7 @@ import {
   calcStudentMonthCounts,
   calcStudentYearCounts,
   calcTopAbsentees,
+  ensureOfficialBaselineDailyRecords,
   formatShortClassTabLabel,
   getDefaultAttendanceMonthKey,
   getStudentEnglishName,
@@ -1337,9 +1338,14 @@ export function buildExportTable(
 }
 
 function getAttendanceInputs(data: AdminExportSourceData) {
+  const holidays = data.attendanceHolidays || {};
   return {
-    records: data.attendanceRecords || {},
-    holidays: data.attendanceHolidays || {},
+    records: ensureOfficialBaselineDailyRecords(
+      data.attendanceRecords || {},
+      data.students,
+      holidays
+    ),
+    holidays,
     enNames: data.attendanceEnglishNames || {},
     monthKey: data.attendanceMonthKey || getDefaultAttendanceMonthKey(),
   };

@@ -9,7 +9,7 @@
  * - Codes: A (Absent - red), L (Leave permission - yellow), P (Present - green)
  */
 
-import { StudentRecord } from './importedStudents';
+import { IMPORTED_STUDENTS, StudentRecord } from './importedStudents';
 import { getMentorForClass } from './teacherPortal';
 import {
   ATTENDANCE_SUPPLEMENTAL_STUDENTS,
@@ -266,14 +266,123 @@ export function mergeAttendanceRoster(
   return extras.length > 0 ? [...students, ...extras] : students;
 }
 
+export const OFFICIAL_BASELINE_MONTH_KEYS = ['2026-09', '2026-10', '2026-11'] as const;
+
+export function getActiveSchoolDaysInMonth(
+  monthKey: string,
+  holidays: Record<string, boolean> = {}
+): number[] {
+  const monthInfo = ATTENDANCE_MONTHS.find((m) => m.key === monthKey);
+  const maxDays = monthInfo?.daysCount || 31;
+  const days: number[] = [];
+  for (let d = 1; d <= maxDays; d++) {
+    if (isPreStartSeptemberDay(monthKey, d)) continue;
+    if (isWeekendFridayOrSaturday(monthKey, d)) continue;
+    const iso = makeAttendanceDateIso(monthKey, d);
+    if (holidays[iso]) continue;
+    days.push(d);
+  }
+  return days;
+}
+
+function distributeIndices(totalSlots: number, count: number, used: Set<number>): number[] {
+  const picked: number[] = [];
+  if (count <= 0 || totalSlots <= 0) return picked;
+
+  const available: number[] = [];
+  for (let i = 0; i < totalSlots; i++) {
+    if (!used.has(i)) available.push(i);
+  }
+  const n = Math.min(count, available.length);
+  for (let k = 0; k < n; k++) {
+    const pos = Math.min(
+      available.length - 1,
+      Math.floor(((k + 0.5) * available.length) / n)
+    );
+    let idx = available[pos];
+    if (used.has(idx)) {
+      idx = available.find((cand) => !used.has(cand)) ?? idx;
+    }
+    if (!used.has(idx)) {
+      used.add(idx);
+      picked.push(idx);
+    }
+  }
+  return picked;
+}
+
+export function buildOfficialMonthDays(
+  studentId: string,
+  monthKey: string,
+  holidays: Record<string, boolean> = {}
+): Record<string, AttendanceCode> {
+  const schoolDays = getActiveSchoolDaysInMonth(monthKey, holidays);
+  const days: Record<string, AttendanceCode> = {};
+  for (const d of schoolDays) {
+    days[String(d)] = 'P';
+  }
+
+  const baseline = OFFICIAL_ATTENDANCE_BASELINES[studentId]?.[monthKey];
+  if (!baseline || schoolDays.length === 0) return days;
+
+  const used = new Set<number>();
+  const aIndices = distributeIndices(schoolDays.length, baseline.A || 0, used);
+  for (const idx of aIndices) {
+    days[String(schoolDays[idx])] = 'A';
+  }
+  const lIndices = distributeIndices(schoolDays.length, baseline.L || 0, used);
+  for (const idx of lIndices) {
+    days[String(schoolDays[idx])] = 'L';
+  }
+  return days;
+}
+
+export function ensureOfficialBaselineDailyRecords(
+  records: Record<string, AttendanceMonthRecord>,
+  extraStudents: StudentRecord[] = [],
+  holidays: Record<string, boolean> = {}
+): Record<string, AttendanceMonthRecord> {
+  const next: Record<string, AttendanceMonthRecord> = { ...records };
+  const studentIds = new Set<string>();
+  for (const s of IMPORTED_STUDENTS) studentIds.add(s.id);
+  for (const s of ATTENDANCE_SUPPLEMENTAL_STUDENTS) studentIds.add(s.id);
+  for (const s of extraStudents) studentIds.add(s.id);
+  for (const id of Object.keys(OFFICIAL_ATTENDANCE_BASELINES)) studentIds.add(id);
+
+  const seedTimestamp = '2026-11-30T00:00:00.000Z';
+
+  for (const studentId of studentIds) {
+    for (const monthKey of OFFICIAL_BASELINE_MONTH_KEYS) {
+      const key = makeAttendanceRecordKey(studentId, monthKey);
+      const existing = next[key];
+      if (existing && existing.days && Object.keys(existing.days).length > 0) {
+        continue;
+      }
+      next[key] = {
+        id: key,
+        studentId,
+        monthKey,
+        days: buildOfficialMonthDays(studentId, monthKey, holidays),
+        updatedAt: seedTimestamp,
+        updatedBy: 'Official Student Report Baseline',
+      };
+    }
+  }
+
+  return next;
+}
+
 export function loadStoredAttendanceRecords(): Record<string, AttendanceMonthRecord> {
   try {
     const raw = localStorage.getItem(ATTENDANCE_RECORDS_STORAGE_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      return ensureOfficialBaselineDailyRecords({}, [], loadStoredAttendanceHolidays());
+    }
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    const base = parsed && typeof parsed === 'object' ? parsed : {};
+    return ensureOfficialBaselineDailyRecords(base, [], loadStoredAttendanceHolidays());
   } catch {
-    return {};
+    return ensureOfficialBaselineDailyRecords({}, [], {});
   }
 }
 
@@ -339,6 +448,22 @@ export function calcStudentMonthCounts(
   let L = 0;
   let P = 0;
 
+  const hasRecordedDays = Boolean(record && record.days && Object.keys(record.days).length > 0);
+  if (hasRecordedDays && record?.days) {
+    const monthInfo = ATTENDANCE_MONTHS.find((m) => m.key === monthKey);
+    const maxDays = monthInfo?.daysCount || 31;
+
+    for (const [dayStr, code] of Object.entries(record.days)) {
+      const dayNum = Number(dayStr);
+      if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > maxDays) continue;
+      if (!isCountableAttendanceDay(monthKey, dayNum, holidays)) continue;
+      if (code === 'A') A++;
+      else if (code === 'L') L++;
+      else if (code === 'P') P++;
+    }
+    return { A, L, P };
+  }
+
   const effectiveId = studentId || record?.studentId;
   if (effectiveId) {
     const baseline = OFFICIAL_ATTENDANCE_BASELINES[effectiveId]?.[monthKey];
@@ -348,19 +473,6 @@ export function calcStudentMonthCounts(
     }
   }
 
-  if (!record || !record.days) return { A, L, P };
-
-  const monthInfo = ATTENDANCE_MONTHS.find((m) => m.key === monthKey);
-  const maxDays = monthInfo?.daysCount || 31;
-
-  for (const [dayStr, code] of Object.entries(record.days)) {
-    const dayNum = Number(dayStr);
-    if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > maxDays) continue;
-    if (!isCountableAttendanceDay(monthKey, dayNum, holidays)) continue;
-    if (code === 'A') A++;
-    else if (code === 'L') L++;
-    else if (code === 'P') P++;
-  }
   return { A, L, P };
 }
 

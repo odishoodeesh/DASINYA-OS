@@ -36,9 +36,13 @@ interface ExamsScheduleViewProps {
   rows: ExamScheduleRow[];
   isAdmin?: boolean;
   onUpdateCell?: (rowId: string, grade: ExamGradeKey, value: string) => void;
+  onUpdateDate?: (rowId: string, newDate: string) => void;
   onResetSchedule?: () => void;
   onDownloadPdf?: (elementId: string, suffix: string) => void;
   isGeneratingPdf?: boolean;
+  elementId?: string;
+  customTitleEn?: string;
+  archiveSubtitle?: string;
 }
 
 const DAY_ACCENT: Record<string, string> = {
@@ -58,9 +62,13 @@ export const ExamsScheduleView: React.FC<ExamsScheduleViewProps> = ({
   rows,
   isAdmin = false,
   onUpdateCell,
+  onUpdateDate,
   onResetSchedule,
   onDownloadPdf,
   isGeneratingPdf = false,
+  elementId = 'printable-exams-schedule',
+  customTitleEn,
+  archiveSubtitle,
 }) => {
   const validHighlightGrade = EXAM_GRADE_KEYS.includes(highlightGrade as ExamGradeKey)
     ? (highlightGrade as ExamGradeKey)
@@ -96,14 +104,18 @@ export const ExamsScheduleView: React.FC<ExamsScheduleViewProps> = ({
           </div>
           <div>
             <span className="text-xs sm:text-sm font-black text-[#1A1D4E] block">
-              {language === 'ku'
+              {customTitleEn
+                ? customTitleEn
+                : language === 'ku'
                 ? EXAM_SCHEDULE_META.titleKu
                 : language === 'ar'
                 ? EXAM_SCHEDULE_META.titleAr
                 : EXAM_SCHEDULE_META.titleEn}
             </span>
             <span className="text-[11px] text-[#0087A5] font-semibold">
-              {language === 'ku'
+              {archiveSubtitle
+                ? archiveSubtitle
+                : language === 'ku'
                 ? EXAM_SCHEDULE_META.startsOnKu
                 : language === 'ar'
                 ? EXAM_SCHEDULE_META.startsOnAr
@@ -178,7 +190,7 @@ export const ExamsScheduleView: React.FC<ExamsScheduleViewProps> = ({
           {onDownloadPdf && (
             <button
               type="button"
-              onClick={() => onDownloadPdf('printable-exams-schedule', 'Exams_Schedule')}
+              onClick={() => onDownloadPdf(elementId, 'Exams_Schedule')}
               disabled={isGeneratingPdf}
               className="px-3 py-1.5 bg-[#0087A5] hover:bg-[#00738D] text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
@@ -256,7 +268,7 @@ export const ExamsScheduleView: React.FC<ExamsScheduleViewProps> = ({
 
       {/* Full Official School Matrix Container (Printable & Exportable) */}
       <div
-        id="printable-exams-schedule"
+        id={elementId}
         className="bg-white border border-[#E1E9FF] rounded-3xl p-5 sm:p-8 shadow-[0_6px_24px_rgba(0,135,165,0.06)] space-y-6"
       >
         {/* Official Document Header matching PDF */}
@@ -338,7 +350,16 @@ export const ExamsScheduleView: React.FC<ExamsScheduleViewProps> = ({
                       {rowIdx + 1}
                     </td>
                     <td className="py-3 px-3 font-mono font-bold text-[#1A1D4E] whitespace-nowrap bg-[#F5F6FF]/40">
-                      {row.date}
+                      {editMode && isAdmin && onUpdateDate ? (
+                        <input
+                          type="date"
+                          value={row.date}
+                          onChange={(e) => onUpdateDate(row.id, e.target.value)}
+                          className="px-2 py-1 text-xs font-mono font-bold bg-white border border-[#0087A5] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0087A5]"
+                        />
+                      ) : (
+                        row.date
+                      )}
                     </td>
                     <td className={`py-3 px-3 font-bold whitespace-nowrap ${dayColor}`}>
                       {formatDayLabel(row)}

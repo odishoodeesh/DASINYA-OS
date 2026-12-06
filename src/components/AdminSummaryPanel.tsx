@@ -30,6 +30,12 @@ import {
   AlertCircle,
   FileText,
   CalendarCheck2,
+  Archive,
+  Eye,
+  EyeOff,
+  Trash2,
+  RotateCcw,
+  Award,
 } from 'lucide-react';
 import { StudentRecord } from '../data/importedStudents';
 import {
@@ -40,13 +46,22 @@ import {
   DEFAULT_SUPABASE_BUS_ID,
   buildEffectiveBusDriverRoutes,
 } from '../data/busRoutes';
-import { ExamGradeKey, ExamScheduleRow } from '../data/examsSchedule';
+import {
+  ArchivedExamScheduleEntry,
+  ExamGradeKey,
+  ExamScheduleRow,
+  ExamScheduleVisibilityMode,
+  getExamDateBounds,
+} from '../data/examsSchedule';
 import { LiveBusState } from '../hooks/useBusTracking';
 import { LiveBusMap } from './LiveBusMap';
 import { BusControlPanel } from './BusControlPanel';
 import { ExamsScheduleView } from './ExamsScheduleView';
 import { BehaviourReportCard } from './BehaviourReportCard';
 import { AttendanceReportView } from './AttendanceReportView';
+import { AdminReportCardsView } from './AdminReportCardsView';
+import { StudentReportCardOverride } from '../data/reportCards';
+import { exportReportCardsPdf } from '../lib/reportCardPdf';
 import {
   AttendanceCode,
   AttendanceMonthRecord,
@@ -107,7 +122,15 @@ interface AdminSummaryPanelProps {
   onUpdateStudentClass: (studentId: string, newGrade: string, newSection: string) => void;
   examRows: ExamScheduleRow[];
   onUpdateExamCell: (rowId: string, grade: ExamGradeKey, value: string) => void;
+  onUpdateExamDate: (rowId: string, newDate: string) => void;
   onResetExamSchedule: () => void;
+  examVisibilityMode: ExamScheduleVisibilityMode;
+  onChangeExamVisibilityMode: (mode: ExamScheduleVisibilityMode) => void;
+  archivedExams: ArchivedExamScheduleEntry[];
+  onArchiveCurrentExams: () => void;
+  onRestoreArchivedExam: (archiveId: string) => void;
+  onDeleteArchivedExam: (archiveId: string) => void;
+  examsHiddenFromPortals: boolean;
   schoolLogoUrl: string;
   behaviourReports: Record<string, MonthlyBehaviourReport>;
   attendanceRecords: Record<string, AttendanceMonthRecord>;
@@ -130,6 +153,8 @@ interface AdminSummaryPanelProps {
   onChangeStudentBus: (studentId: string, driverId: string) => void;
   onBulkChangeStudentBus: (updates: Array<{ studentId: string; driverId: string }>) => void;
   onResetBusAssignments: () => void;
+  reportCardOverrides: Record<string, StudentReportCardOverride>;
+  onUpdateReportCardOverride: (studentId: string, next: StudentReportCardOverride | null) => void;
   onExportStudentsCsv: () => void;
   onSignOut: () => void;
 }
@@ -198,7 +223,15 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
   onUpdateStudentClass,
   examRows,
   onUpdateExamCell,
+  onUpdateExamDate,
   onResetExamSchedule,
+  examVisibilityMode,
+  onChangeExamVisibilityMode,
+  archivedExams,
+  onArchiveCurrentExams,
+  onRestoreArchivedExam,
+  onDeleteArchivedExam,
+  examsHiddenFromPortals,
   schoolLogoUrl,
   behaviourReports,
   attendanceRecords,
@@ -212,10 +245,12 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
   onChangeStudentBus,
   onBulkChangeStudentBus,
   onResetBusAssignments,
+  reportCardOverrides,
+  onUpdateReportCardOverride,
   onExportStudentsCsv,
   onSignOut,
 }) => {
-  const [adminTab, setAdminTab] = useState<'summary' | 'students' | 'teachers' | 'buses' | 'bus_control' | 'class_control' | 'exams' | 'behaviour' | 'attendance' | 'export'>('summary');
+  const [adminTab, setAdminTab] = useState<'summary' | 'students' | 'report_cards' | 'teachers' | 'buses' | 'bus_control' | 'class_control' | 'exams' | 'behaviour' | 'attendance' | 'export'>('summary');
   const [selectedDriverId, setSelectedDriverId] = useState<string>('ALL');
   const [gradeFilter, setGradeFilter] = useState<string>('ALL');
   const [sectionFilter, setSectionFilter] = useState<string>('ALL');
@@ -237,6 +272,9 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
   const [behStudentId, setBehStudentId] = useState<string>(() => students[0]?.id || '');
   const [behDownloadingPdf, setBehDownloadingPdf] = useState<boolean>(false);
   const [behSaveMessage, setBehSaveMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [expandedArchiveId, setExpandedArchiveId] = useState<string | null>(() =>
+    archivedExams[0]?.id || null
+  );
 
 
   const handleCopyPassword = (pwd: string, key: string) => {
@@ -678,14 +716,33 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>
-              {language === 'ku'
-                ? `قوتابی و پاسوۆرد (${students.length})`
-                : language === 'ar'
-                ? `الطلاب وكلمات المرور (${students.length})`
-                : `Students & Passwords (${students.length})`}
-            </span>
-          </button>
+              <span>
+                {language === 'ku'
+                  ? `قوتابی و پاسوۆرد (${students.length})`
+                  : language === 'ar'
+                  ? `الطلاب وكلمات المرور (${students.length})`
+                  : `Students & Passwords (${students.length})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAdminTab('report_cards')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                adminTab === 'report_cards'
+                  ? 'bg-[#0E7B9C] text-white shadow-xs'
+                  : 'text-[#0E7B9C] bg-[#E9F5F8] hover:bg-[#D5ECF2]'
+              }`}
+            >
+              <Award className="w-4 h-4" />
+              <span>
+                {language === 'ku'
+                  ? 'کارنامە (Report Cards)'
+                  : language === 'ar'
+                  ? 'الشهادات المدرسية'
+                  : 'Report Cards (PDF)'}
+              </span>
+            </button>
 
           <button
             type="button"
@@ -772,14 +829,29 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                 : 'text-[#454A87] hover:bg-[#F5F6FF]'
             }`}
           >
-            <ClipboardList className="w-4 h-4" />
+            {examsHiddenFromPortals ? (
+              <Archive className="w-4 h-4 text-amber-500" />
+            ) : (
+              <ClipboardList className="w-4 h-4" />
+            )}
             <span>
               {language === 'ku'
-                ? 'خشتەیێ ئەزموونان'
+                ? 'ئەزموون و ئەرشیف'
                 : language === 'ar'
-                ? 'جدول الامتحانات'
-                : 'Exams Schedule'}
+                ? 'الامتحانات والأرشيف'
+                : 'Exams & Archive'}
             </span>
+            {archivedExams.length > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black ${
+                  adminTab === 'exams'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {archivedExams.length}
+              </span>
+            )}
           </button>
 
           <button
@@ -1255,13 +1327,32 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => onSelectModalStudent(s)}
-                          className="px-3 py-1 bg-[#0087A5] text-white rounded-lg text-[11px] font-bold cursor-pointer hover:bg-[#00738D] transition-colors shadow-xs"
-                        >
-                          View Marksheet
-                        </button>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onSelectModalStudent(s)}
+                            className="px-2.5 py-1 bg-[#0087A5] text-white rounded-lg text-[11px] font-bold cursor-pointer hover:bg-[#00738D] transition-colors shadow-xs"
+                          >
+                            View Marksheet
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              exportReportCardsPdf({
+                                students: [s],
+                                dailyRecords,
+                                gradeCurriculum,
+                                overridesByStudent: reportCardOverrides,
+                                schoolLogoUrl,
+                              })
+                            }
+                            title="Download Official Report Card PDF"
+                            className="px-2 py-1 bg-[#E9F5F8] hover:bg-[#D2ECF3] text-[#0E7B9C] border border-[#B5DDE8] rounded-lg text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>PDF</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1270,6 +1361,22 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
             </table>
           </div>
         </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* ADMIN TAB 2B: OFFICIAL REPORT CARDS STUDIO               */}
+      {/* ======================================================== */}
+      {adminTab === 'report_cards' && (
+        <AdminReportCardsView
+          students={students}
+          dailyRecords={dailyRecords}
+          schoolStructure={schoolStructure}
+          gradeCurriculum={gradeCurriculum}
+          reportCardOverrides={reportCardOverrides}
+          onUpdateReportCardOverride={onUpdateReportCardOverride}
+          schoolLogoUrl={schoolLogoUrl}
+          language={language}
+        />
       )}
 
       {/* ======================================================== */}
@@ -1681,19 +1788,213 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
       )}
 
       {/* ======================================================== */}
-      {/* ADMIN TAB 6: EXAMS SCHEDULE                              */}
+      {/* ADMIN TAB 6: EXAMS SCHEDULE & COMPLETED EXAM ARCHIVE     */}
       {/* ======================================================== */}
-      {adminTab === 'exams' && (
-        <ExamsScheduleView
-          language={language}
-          isRtl={isRtl}
-          schoolLogoUrl={schoolLogoUrl}
-          rows={examRows}
-          isAdmin={true}
-          onUpdateCell={onUpdateExamCell}
-          onResetSchedule={onResetExamSchedule}
-        />
-      )}
+      {adminTab === 'exams' && (() => {
+        const bounds = getExamDateBounds(examRows);
+        return (
+          <div className="space-y-6">
+            {/* Lifecycle & Portal Visibility Banner */}
+            <div className="bg-white border border-[#E1E9FF] rounded-3xl p-5 sm:p-6 shadow-[0_6px_20px_rgba(0,135,165,0.05)] space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-white shadow-xs ${
+                      examsHiddenFromPortals
+                        ? 'bg-gradient-to-br from-amber-500 to-rose-600'
+                        : 'bg-gradient-to-br from-[#00A887] to-[#0087A5]'
+                    }`}
+                  >
+                    {examsHiddenFromPortals ? (
+                      <EyeOff className="w-6 h-6" />
+                    ) : (
+                      <Eye className="w-6 h-6" />
+                    )}
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base sm:text-lg font-black text-[#1A1D4E]">
+                        {examsHiddenFromPortals
+                          ? 'Exams Completed — Hidden from Parents & Teachers'
+                          : 'Exams Active — Visible to Parents & Teachers'}
+                      </h3>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
+                          examsHiddenFromPortals
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        }`}
+                      >
+                        {examsHiddenFromPortals ? 'Archived in Admin Only' : 'Published'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#6B70A6] mt-1">
+                      {examsHiddenFromPortals
+                        ? `Current schedule (${bounds.startDate || '—'} to ${bounds.endDate || '—'}) is completed/archived, so it is hidden in Parent, Student, and Teacher portals and preserved below in Admin Archive.`
+                        : `Schedule (${bounds.startDate || '—'} to ${bounds.endDate || '—'}) is visible to Parents, Students, and Teachers until the final exam date finishes.`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1 bg-[#F5F6FF] border border-[#E1E9FF] rounded-xl p-1">
+                    {(
+                      [
+                        { key: 'auto', label: 'Auto (Hide When Done)' },
+                        { key: 'archived', label: 'Archive / Hide' },
+                        { key: 'active', label: 'Show to Portals' },
+                      ] as Array<{ key: ExamScheduleVisibilityMode; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => onChangeExamVisibilityMode(opt.key)}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                          examVisibilityMode === opt.key
+                            ? 'bg-[#1A1D4E] text-white shadow-xs'
+                            : 'text-[#454A87] hover:bg-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onArchiveCurrentExams}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                    <span>Archive Current Snapshot</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Admin Exam Archive Vault */}
+            <div className="bg-white border border-[#E1E9FF] rounded-3xl p-5 sm:p-6 shadow-[0_6px_20px_rgba(0,135,165,0.05)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E1E9FF]">
+                <div className="flex items-center gap-2.5">
+                  <Archive className="w-5 h-5 text-amber-600" />
+                  <div>
+                    <h4 className="text-sm sm:text-base font-black text-[#1A1D4E]">
+                      Archived Exam Schedules ({archivedExams.length})
+                    </h4>
+                    <p className="text-[11px] text-[#6B70A6]">
+                      Completed exam timetables stored strictly in the Admin Panel (hidden from Parents &amp; Teachers).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {archivedExams.length === 0 ? (
+                <div className="p-6 text-center text-xs text-[#6B70A6] bg-[#F8FAFF] border border-[#E1E9FF] rounded-2xl">
+                  No exam schedules have been archived yet. Completed schedules are archived here automatically after their final exam date passes.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {archivedExams.map((entry) => {
+                    const isExpanded = expandedArchiveId === entry.id;
+                    return (
+                      <div
+                        key={entry.id}
+                        className="border border-[#E1E9FF] rounded-2xl overflow-hidden bg-[#F8FAFF]"
+                      >
+                        <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-black text-[#1A1D4E]">
+                                {entry.titleEn}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold border border-amber-200">
+                                {entry.archivedReason === 'auto_completed'
+                                  ? 'Auto-Archived (Completed)'
+                                  : 'Archived by Admin'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#EEF0FF] text-[#1A1D4E] text-[10px] font-mono font-bold">
+                                {entry.rows.length} Exam Days
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[#6B70A6] font-mono">
+                              Exam Period: {entry.startDate} → {entry.endDate} • Academic Year {entry.academicYear} • Archived {entry.archivedAt.slice(0, 10)}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedArchiveId(isExpanded ? null : entry.id)
+                              }
+                              className="px-3 py-1.5 rounded-xl bg-[#0087A5] hover:bg-[#00738D] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>{isExpanded ? 'Hide Table' : 'View Archived Table'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRestoreArchivedExam(entry.id)}
+                              className="px-3 py-1.5 rounded-xl bg-[#EEF0FF] hover:bg-[#D8E1FF] text-[#1A1D4E] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Restore &amp; Show</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteArchivedExam(entry.id)}
+                              className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                              title="Remove from archive"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="p-4 border-t border-[#E1E9FF] bg-[#F8FAFF]">
+                            <ExamsScheduleView
+                              language={language}
+                              isRtl={isRtl}
+                              schoolLogoUrl={schoolLogoUrl}
+                              rows={entry.rows}
+                              isAdmin={false}
+                              elementId={`printable-archived-exam-${entry.id}`}
+                              customTitleEn={`${entry.titleEn} (Archived)`}
+                              archiveSubtitle={`Completed Exam Period: ${entry.startDate} to ${entry.endDate} • Archived in Admin Panel`}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Active / Upcoming Schedule Editor */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <h4 className="text-sm font-black text-[#1A1D4E]">
+                  {examsHiddenFromPortals
+                    ? 'Current Schedule Record (Hidden from Parents & Teachers — Edit Dates to Publish Next Exam)'
+                    : 'Active Exam Schedule Editor'}
+                </h4>
+              </div>
+              <ExamsScheduleView
+                language={language}
+                isRtl={isRtl}
+                schoolLogoUrl={schoolLogoUrl}
+                rows={examRows}
+                isAdmin={true}
+                onUpdateCell={onUpdateExamCell}
+                onUpdateDate={onUpdateExamDate}
+                onResetSchedule={onResetExamSchedule}
+              />
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* ADMIN TAB 7: MONTHLY BEHAVIOUR REPORTS (VIEW / PRINT)    */}
@@ -2439,6 +2740,97 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                 <span>{exportNotice.text}</span>
               </div>
             )}
+
+            {/* Official Report Cards Bulk Export Strip */}
+            <div className="bg-white border-2 border-[#0E7B9C]/35 rounded-3xl p-5 shadow-[0_6px_20px_rgba(14,123,156,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-[#E9F5F8] border border-[#B5DDE8] flex items-center justify-center shrink-0">
+                  <Award className="w-6 h-6 text-[#0E7B9C]" />
+                </div>
+                <div>
+                  <h4 className="text-sm sm:text-base font-black text-[#1A1D4E]">
+                    {language === 'ku'
+                      ? 'کارنامێن فەرمی یێن قوتابخانێ (پۆلێن ١–٣ و ٤–٩)'
+                      : language === 'ar'
+                      ? 'الشهادات المدرسية الرسمية (القالب المعتمد ١-٣ و ٤-٩)'
+                      : 'Official Ministry Report Cards (Bulk & Individual Portrait A4 PDF)'}
+                  </h4>
+                  <p className="text-xs text-[#6B70A6] mt-0.5">
+                    {scopedStudentCount} Students in current scope • Automatically chooses Grades 1–3 or Grades 4–9 template with live marks.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('report_cards')}
+                  className="px-3.5 py-2.5 rounded-xl bg-[#F5F6FF] hover:bg-[#E1E9FF] border border-[#D8E1FF] text-[#1A1D4E] text-xs font-bold cursor-pointer"
+                >
+                  Open Individual Preview
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(exportBusyKey) || scopedStudentCount === 0}
+                  onClick={async () => {
+                    if (exportBusyKey) return;
+                    const scopedStudents = students.filter((s) => {
+                      if (exportGradeScope !== 'ALL' && s.grade !== exportGradeScope) return false;
+                      if (
+                        exportClassScope !== 'ALL' &&
+                        `${s.grade}::${s.section}` !== exportClassScope
+                      ) {
+                        return false;
+                      }
+                      return true;
+                    });
+                    if (scopedStudents.length === 0) return;
+                    setExportBusyKey('pdf:report_cards');
+                    setExportNotice(null);
+                    setExportPdfProgress(null);
+                    try {
+                      await exportReportCardsPdf({
+                        students: scopedStudents,
+                        dailyRecords,
+                        gradeCurriculum,
+                        overridesByStudent: reportCardOverrides,
+                        schoolLogoUrl,
+                        onProgress: (p) =>
+                          setExportPdfProgress({
+                            currentPage: p.current,
+                            totalPages: p.total,
+                            sectionLabel: p.studentName,
+                          }),
+                      });
+                      setExportNotice({
+                        ok: true,
+                        text: `Exported ${scopedStudents.length} Official Report Cards into one Portrait A4 PDF.`,
+                      });
+                    } catch (err) {
+                      setExportNotice({
+                        ok: false,
+                        text: err instanceof Error ? err.message : 'Report Card PDF export failed.',
+                      });
+                    } finally {
+                      setExportBusyKey(null);
+                      setExportPdfProgress(null);
+                    }
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-[#0E7B9C] hover:bg-[#0B6580] disabled:opacity-60 text-white text-xs font-extrabold flex items-center gap-2 shadow-xs cursor-pointer"
+                >
+                  {exportBusyKey === 'pdf:report_cards' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>
+                    {exportBusyKey === 'pdf:report_cards' && exportPdfProgress
+                      ? `${exportPdfProgress.currentPage}/${exportPdfProgress.totalPages} Cards...`
+                      : `Download Bulk Report Cards PDF (${scopedStudentCount})`}
+                  </span>
+                </button>
+              </div>
+            </div>
 
             {/* Individual Dataset Export Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

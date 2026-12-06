@@ -37,6 +37,25 @@ export interface ExamScheduleRow {
   subjectsByGrade: Record<ExamGradeKey, string>;
 }
 
+export type ExamScheduleVisibilityMode = 'auto' | 'archived' | 'active';
+
+export interface ArchivedExamScheduleEntry {
+  id: string;
+  titleEn: string;
+  titleKu: string;
+  titleAr: string;
+  academicYear: string;
+  startDate: string;
+  endDate: string;
+  archivedAt: string;
+  archivedReason: 'auto_completed' | 'manual';
+  rows: ExamScheduleRow[];
+}
+
+export const EXAM_SCHEDULE_STORAGE_KEY = 'dasinya_exam_schedule_v2';
+export const EXAM_VISIBILITY_STORAGE_KEY = 'dasinya_exam_visibility_mode_v1';
+export const EXAM_ARCHIVE_STORAGE_KEY = 'dasinya_exam_archive_v1';
+
 export const EXAM_SCHEDULE_META = {
   schoolNameEn: 'DASINYA PRIVATE BASIC ENGLISH SCHOOL',
   schoolNameKu: 'قوتابخانەیا داسنیا یا تایبەت یا بنەڕەتی یا ئینگلیزی',
@@ -66,6 +85,132 @@ export const EXAM_SCHEDULE_META = {
     'في حال وجود عطلة رسمية، يؤجل امتحان ذلك اليوم إلى اليوم التالي.',
   ],
 } as const;
+
+export function getTodayLocalIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getExamDateBounds(rows: ExamScheduleRow[]): { startDate: string; endDate: string } {
+  const dates = rows
+    .map((r) => (r.date || '').trim())
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  if (dates.length === 0) return { startDate: '', endDate: '' };
+  return { startDate: dates[0], endDate: dates[dates.length - 1] };
+}
+
+export function areAllExamsCompleted(
+  rows: ExamScheduleRow[],
+  todayIso: string = getTodayLocalIso()
+): boolean {
+  if (!rows || rows.length === 0) return true;
+  const { endDate } = getExamDateBounds(rows);
+  if (!endDate) return false;
+  return endDate < todayIso;
+}
+
+export function isExamsHiddenFromPortals(
+  rows: ExamScheduleRow[],
+  visibilityMode: ExamScheduleVisibilityMode,
+  todayIso: string = getTodayLocalIso()
+): boolean {
+  if (visibilityMode === 'active') return false;
+  if (visibilityMode === 'archived') return true;
+  return areAllExamsCompleted(rows, todayIso);
+}
+
+export function getWeekdayLabelsFromIso(dateIso: string): {
+  dayEn: ExamScheduleRow['dayEn'];
+  dayKu: string;
+  dayAr: string;
+} | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return null;
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dow = new Date(y, m - 1, d).getDay();
+  switch (dow) {
+    case 0:
+      return { dayEn: 'Sunday', dayKu: 'ئێک شەمبی', dayAr: 'الأحد' };
+    case 1:
+      return { dayEn: 'Monday', dayKu: 'دوو شەمبی', dayAr: 'الإثنين' };
+    case 2:
+      return { dayEn: 'Tuesday', dayKu: 'سێ شەمبی', dayAr: 'الثلاثاء' };
+    case 3:
+      return { dayEn: 'Wednesday', dayKu: 'چوار شەمبی', dayAr: 'الأربعاء' };
+    case 4:
+      return { dayEn: 'Thursday', dayKu: 'پێنج شەمبی', dayAr: 'الخميس' };
+    default:
+      return null;
+  }
+}
+
+export function buildArchiveEntryFromRows(
+  rows: ExamScheduleRow[],
+  reason: 'auto_completed' | 'manual',
+  customTitleEn?: string
+): ArchivedExamScheduleEntry {
+  const { startDate, endDate } = getExamDateBounds(rows);
+  const slug = `${startDate || 'custom'}_${endDate || 'schedule'}`;
+  return {
+    id: `archive-exam-${slug}`,
+    titleEn: customTitleEn || EXAM_SCHEDULE_META.titleEn,
+    titleKu: EXAM_SCHEDULE_META.titleKu,
+    titleAr: EXAM_SCHEDULE_META.titleAr,
+    academicYear: EXAM_SCHEDULE_META.academicYear,
+    startDate: startDate || '—',
+    endDate: endDate || '—',
+    archivedAt: new Date().toISOString(),
+    archivedReason: reason,
+    rows: rows.map((r) => ({
+      ...r,
+      subjectsByGrade: { ...r.subjectsByGrade },
+    })),
+  };
+}
+
+export function loadStoredExamVisibilityMode(): ExamScheduleVisibilityMode {
+  try {
+    const raw = localStorage.getItem(EXAM_VISIBILITY_STORAGE_KEY);
+    if (raw === 'auto' || raw === 'archived' || raw === 'active') return raw;
+  } catch {}
+  return 'auto';
+}
+
+export function saveStoredExamVisibilityMode(mode: ExamScheduleVisibilityMode): void {
+  try {
+    localStorage.setItem(EXAM_VISIBILITY_STORAGE_KEY, mode);
+  } catch {}
+}
+
+export function loadStoredExamArchive(currentRows: ExamScheduleRow[]): ArchivedExamScheduleEntry[] {
+  let stored: ArchivedExamScheduleEntry[] = [];
+  try {
+    const raw = localStorage.getItem(EXAM_ARCHIVE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) stored = parsed;
+    }
+  } catch {}
+
+  if (areAllExamsCompleted(currentRows) && currentRows.length > 0) {
+    const autoEntry = buildArchiveEntryFromRows(currentRows, 'auto_completed');
+    const exists = stored.some((entry) => entry.id === autoEntry.id);
+    if (!exists) {
+      stored = [autoEntry, ...stored];
+      saveStoredExamArchive(stored);
+    }
+  }
+  return stored;
+}
+
+export function saveStoredExamArchive(entries: ArchivedExamScheduleEntry[]): void {
+  try {
+    localStorage.setItem(EXAM_ARCHIVE_STORAGE_KEY, JSON.stringify(entries));
+  } catch {}
+}
 
 export const OFFICIAL_SEMESTER_ONE_SECOND_EXAMS: ExamScheduleRow[] = [
   {
