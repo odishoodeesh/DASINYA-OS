@@ -31,7 +31,7 @@ import { LiveBusMap } from './LiveBusMap';
 
 interface DriverRouteTrackerPageProps {
   authenticatedDriver: BusDriverRoute | null;
-  onDriverAuthenticated: (driver: BusDriverRoute) => void;
+  onDriverAuthenticated: (driver: BusDriverRoute, rememberMe?: boolean) => void;
   onDriverSignOut: () => void;
   onNavigateHome: () => void;
   onStartTrip?: (
@@ -80,6 +80,7 @@ export const DriverRouteTrackerPage: React.FC<DriverRouteTrackerPageProps> = ({
   // Driver sign-in form state when /driver is opened directly without active driver session
   const [selectedCode, setSelectedCode] = useState<string>(BUS_DRIVER_ROUTES[0]?.code || 'BUS-01');
   const [pinInput, setPinInput] = useState<string>('');
+  const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string>('');
 
   const [isTracking, setIsTracking] = useState<boolean>(false);
@@ -310,7 +311,7 @@ export const DriverRouteTrackerPage: React.FC<DriverRouteTrackerPageProps> = ({
     }
     setAuthError('');
     setPinInput('');
-    onDriverAuthenticated(matched);
+    onDriverAuthenticated(matched, rememberMe);
   };
 
   const handleSignOutClick = () => {
@@ -409,6 +410,16 @@ export const DriverRouteTrackerPage: React.FC<DriverRouteTrackerPageProps> = ({
                   />
                 </div>
               </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#454A87] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded border-[#C8E5EC] accent-[#00A887] cursor-pointer"
+                />
+                <span>Remember me on this device</span>
+              </label>
 
               <button
                 type="submit"

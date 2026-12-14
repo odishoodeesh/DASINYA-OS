@@ -111,6 +111,7 @@ import {
 import {
   TeacherClassAssignment,
   ClassMentorAssignment,
+  TEACHER_ACCOUNTS,
   authenticateTeacher,
   getMentorAssignmentForTeacher,
   isTeacherMentorOfClass,
@@ -405,6 +406,144 @@ interface AuthenticatedStaff {
   assignedGrade?: string;
   assignedSection?: string;
   mentorClass?: ClassMentorAssignment | null;
+}
+
+const REMEMBERED_SESSION_STORAGE_KEY = 'dasinya_remembered_session_v1';
+const REMEMBER_ME_PREF_STORAGE_KEY = 'dasinya_remember_me_pref_v1';
+
+type RememberedPortalSession =
+  | { portal: 'parent'; studentIds: string[]; email: string; savedAt: string }
+  | { portal: 'teacher'; teacherId: string; savedAt: string }
+  | { portal: 'driver'; driverId: string; savedAt: string }
+  | { portal: 'admin'; username: 'admin'; savedAt: string };
+
+function saveRememberedSession(session: RememberedPortalSession): void {
+  try {
+    localStorage.setItem(REMEMBERED_SESSION_STORAGE_KEY, JSON.stringify(session));
+  } catch {}
+}
+
+function clearRememberedSession(): void {
+  try {
+    localStorage.removeItem(REMEMBERED_SESSION_STORAGE_KEY);
+  } catch {}
+}
+
+function loadRememberedSession(): RememberedPortalSession | null {
+  try {
+    const raw = localStorage.getItem(REMEMBERED_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RememberedPortalSession> | null;
+    if (!parsed || typeof parsed !== 'object' || !parsed.portal) return null;
+    return parsed as RememberedPortalSession;
+  } catch {
+    return null;
+  }
+}
+
+function resolveInitialAuth(studentsList: StudentRecord[]): {
+  portal: PortalRole;
+  guardian: AuthenticatedGuardian | null;
+  staff: AuthenticatedStaff | null;
+  driver: BusDriverRoute | null;
+  selectedChildId: string;
+  staffGrade: string;
+  staffClass: string;
+  teacherSubject: string;
+  mentorBehStudentId: string;
+} {
+  const fallback = {
+    portal: 'parent' as PortalRole,
+    guardian: null,
+    staff: null,
+    driver: null,
+    selectedChildId: '',
+    staffGrade: 'Grade 1',
+    staffClass: 'Class A',
+    teacherSubject: 'Kurdish',
+    mentorBehStudentId: '',
+  };
+
+  const saved = loadRememberedSession();
+  if (!saved) return fallback;
+
+  if (saved.portal === 'admin' && saved.username === 'admin') {
+    return {
+      ...fallback,
+      portal: 'admin',
+      staff: {
+        role: 'admin',
+        username: 'admin',
+        name: 'School Administration',
+      },
+    };
+  }
+
+  if (saved.portal === 'driver' && saved.driverId) {
+    const drv = BUS_DRIVER_ROUTES.find((d) => d.id === saved.driverId);
+    if (drv) {
+      return {
+        ...fallback,
+        portal: 'driver',
+        driver: drv,
+      };
+    }
+  }
+
+  if (saved.portal === 'teacher' && saved.teacherId) {
+    const teacherAcc = TEACHER_ACCOUNTS.find((t) => t.id === saved.teacherId);
+    if (teacherAcc) {
+      const firstAssignment = teacherAcc.assignedClasses[0] || {
+        grade: 'Grade 1',
+        section: 'Class A',
+        subjects: ['Kurdish'],
+      };
+      const mentorClass = getMentorAssignmentForTeacher(teacherAcc.id);
+      const firstMentorStudent = mentorClass
+        ? studentsList.find(
+            (s) => s.grade === mentorClass.grade && s.section === mentorClass.section
+          )
+        : undefined;
+      return {
+        ...fallback,
+        portal: 'teacher',
+        staff: {
+          role: 'teacher',
+          username: teacherAcc.id,
+          name: teacherAcc.name,
+          email: teacherAcc.email,
+          subjectLabel: teacherAcc.subjectLabel,
+          assignedClasses: teacherAcc.assignedClasses,
+          assignedGrade: firstAssignment.grade,
+          assignedSection: firstAssignment.section,
+          mentorClass,
+        },
+        staffGrade: firstAssignment.grade,
+        staffClass: firstAssignment.section,
+        teacherSubject: firstAssignment.subjects[0] || '',
+        mentorBehStudentId: firstMentorStudent?.id || '',
+      };
+    }
+  }
+
+  if (saved.portal === 'parent' && Array.isArray(saved.studentIds) && saved.studentIds.length > 0) {
+    const idSet = new Set(saved.studentIds);
+    const matched = studentsList.filter((s) => idSet.has(s.id));
+    if (matched.length > 0) {
+      return {
+        ...fallback,
+        portal: 'parent',
+        guardian: {
+          password: '',
+          email: saved.email || matched[0].guardianEmail || '',
+          students: matched,
+        },
+        selectedChildId: matched[0].id,
+      };
+    }
+  }
+
+  return fallback;
 }
 
 // Cafeteria 4-week menu is defined in ./data/foodMenu.ts and rendered via FoodMenuView
@@ -737,13 +876,21 @@ export default function App() {
   const [isLangMenuOpen, setIsLangMenuOpen] = useState<boolean>(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
 
+  const [initialRestoredAuth] = useState(() => resolveInitialAuth(students));
+
   // Dedicated to Parents Portal, Teacher Portal & Admin Portal
-  const [selectedPortal, setSelectedPortal] = useState<PortalRole>('parent');
+  const [selectedPortal, setSelectedPortal] = useState<PortalRole>(initialRestoredAuth.portal);
 
   // Authentication State for Parent (Password Only), Teacher (Email + Phone), Driver (Bus Code + PIN) & Admin
-  const [authGuardian, setAuthGuardian] = useState<AuthenticatedGuardian | null>(null);
-  const [authStaff, setAuthStaff] = useState<AuthenticatedStaff | null>(null);
-  const [authDriver, setAuthDriver] = useState<BusDriverRoute | null>(null);
+  const [authGuardian, setAuthGuardian] = useState<AuthenticatedGuardian | null>(
+    initialRestoredAuth.guardian
+  );
+  const [authStaff, setAuthStaff] = useState<AuthenticatedStaff | null>(
+    initialRestoredAuth.staff
+  );
+  const [authDriver, setAuthDriver] = useState<BusDriverRoute | null>(
+    initialRestoredAuth.driver
+  );
   const {
     buses: liveBuses,
     busAssignments,
@@ -780,7 +927,9 @@ export default function App() {
   const dailyRecordsRef = useRef<Record<string, DailySubjectRecord>>(dailyRecords);
   dailyRecordsRef.current = dailyRecords;
   const pendingMarkTimersRef = useRef<Record<string, number>>({});
-  const [teacherSubject, setTeacherSubject] = useState<string>('Kurdish');
+  const [teacherSubject, setTeacherSubject] = useState<string>(
+    initialRestoredAuth.teacherSubject || 'Kurdish'
+  );
   const [teacherSavedNotice, setTeacherSavedNotice] = useState<boolean>(false);
   const [teacherSyncStatus, setTeacherSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [teacherSyncError, setTeacherSyncError] = useState<string>('');
@@ -799,7 +948,9 @@ export default function App() {
   const [mentorBehMonthKey, setMentorBehMonthKey] = useState<string>(() =>
     getDefaultBehaviourMonthKey()
   );
-  const [mentorBehStudentId, setMentorBehStudentId] = useState<string>('');
+  const [mentorBehStudentId, setMentorBehStudentId] = useState<string>(
+    initialRestoredAuth.mentorBehStudentId
+  );
   const [mentorBehDraft, setMentorBehDraft] = useState<MonthlyBehaviourReport | null>(null);
   const [mentorBehSaving, setMentorBehSaving] = useState<boolean>(false);
   const [mentorBehDownloadingPdf, setMentorBehDownloadingPdf] = useState<boolean>(false);
@@ -955,12 +1106,22 @@ export default function App() {
   // Form input states
   const [loginUsername, setLoginUsername] = useState<string>('');
   const [loginPassword, setLoginPassword] = useState<string>('');
+  const [rememberMe, setRememberMe] = useState<boolean>(() => {
+    try {
+      const savedPref = localStorage.getItem(REMEMBER_ME_PREF_STORAGE_KEY);
+      return savedPref === null ? true : savedPref === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string>('');
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
 
   // Active student in parent/student account (when parent has multiple children)
-  const [selectedChildId, setSelectedChildId] = useState<string>('');
+  const [selectedChildId, setSelectedChildId] = useState<string>(
+    initialRestoredAuth.selectedChildId
+  );
 
   // The Options: When logging in, user ONLY sees the portal buttons first
   const [activePortalTab, setActivePortalTab] = useState<PortalTab>(null);
@@ -979,8 +1140,8 @@ export default function App() {
 
   // Administrative / Teacher View State
   const officialGrades = useMemo(() => Object.keys(SCHOOL_STRUCTURE), []);
-  const [staffGrade, setStaffGrade] = useState<string>('Grade 1');
-  const [staffClass, setStaffClass] = useState<string>('Class A');
+  const [staffGrade, setStaffGrade] = useState<string>(initialRestoredAuth.staffGrade);
+  const [staffClass, setStaffClass] = useState<string>(initialRestoredAuth.staffClass);
   const [staffStudentId, setStaffStudentId] = useState<string>('');
   const [staffSearchQuery, setStaffSearchQuery] = useState<string>('');
 
@@ -1293,6 +1454,15 @@ export default function App() {
           username: 'admin',
           name: 'School Administration',
         });
+        if (rememberMe) {
+          saveRememberedSession({
+            portal: 'admin',
+            username: 'admin',
+            savedAt: new Date().toISOString(),
+          });
+        } else {
+          clearRememberedSession();
+        }
         setStaffSearchQuery('');
         setLoginError('');
         setLoginUsername('');
@@ -1329,6 +1499,15 @@ export default function App() {
         setAuthGuardian(null);
         setAuthStaff(null);
         setAuthDriver(driverAcc);
+        if (rememberMe) {
+          saveRememberedSession({
+            portal: 'driver',
+            driverId: driverAcc.id,
+            savedAt: new Date().toISOString(),
+          });
+        } else {
+          clearRememberedSession();
+        }
         setLoginError('');
         setLoginUsername('');
         setLoginPassword('');
@@ -1394,6 +1573,15 @@ export default function App() {
         setStaffGrade(firstAssignment.grade);
         setStaffClass(firstAssignment.section);
         setTeacherSubject(firstAssignment.subjects[0] || '');
+        if (rememberMe) {
+          saveRememberedSession({
+            portal: 'teacher',
+            teacherId: teacherAcc.id,
+            savedAt: new Date().toISOString(),
+          });
+        } else {
+          clearRememberedSession();
+        }
         setStaffSearchQuery('');
         setLoginError('');
         setLoginUsername('');
@@ -1436,6 +1624,16 @@ export default function App() {
       };
       setAuthGuardian(session);
       setSelectedChildId(matched[0].id);
+      if (rememberMe) {
+        saveRememberedSession({
+          portal: 'parent',
+          studentIds: matched.map((s) => s.id),
+          email: session.email || '',
+          savedAt: new Date().toISOString(),
+        });
+      } else {
+        clearRememberedSession();
+      }
       setActivePortalTab(null); // When log in, parent ONLY sees the portal buttons first!
       setLoginError('');
       setLoginPassword('');
@@ -1454,6 +1652,7 @@ export default function App() {
 
   // Sign out: returns to login screen
   const handleSignOut = () => {
+    clearRememberedSession();
     setAuthGuardian(null);
     setAuthStaff(null);
     setAuthDriver(null);
@@ -1809,13 +2008,23 @@ export default function App() {
     return (
       <DriverRouteTrackerPage
         authenticatedDriver={effectiveAuthDriver}
-        onDriverAuthenticated={(drv) => {
+        onDriverAuthenticated={(drv, driverRemember) => {
           setAuthGuardian(null);
           setAuthStaff(null);
           setAuthDriver(drv);
           setSelectedPortal('driver');
+          if (driverRemember) {
+            saveRememberedSession({
+              portal: 'driver',
+              driverId: drv.id,
+              savedAt: new Date().toISOString(),
+            });
+          } else {
+            clearRememberedSession();
+          }
         }}
         onDriverSignOut={() => {
+          clearRememberedSession();
           setAuthDriver(null);
         }}
         onNavigateHome={() => navigateTo('/')}
@@ -2438,6 +2647,39 @@ export default function App() {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+              </div>
+
+              {/* Remember Me Checkbox */}
+              <div className={`flex items-center justify-between pt-0.5 ${isRtl ? 'flex-row-reverse' : ''}`}>
+                <label className={`inline-flex items-center gap-2 text-xs font-semibold text-[#454A87] cursor-pointer select-none ${isRtl ? 'flex-row-reverse' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => {
+                      const nextVal = e.target.checked;
+                      setRememberMe(nextVal);
+                      try {
+                        localStorage.setItem(REMEMBER_ME_PREF_STORAGE_KEY, String(nextVal));
+                      } catch {}
+                    }}
+                    className={`w-4 h-4 rounded border-[#C8E5EC] cursor-pointer ${
+                      selectedPortal === 'admin'
+                        ? 'accent-[#1A1D4E]'
+                        : selectedPortal === 'driver'
+                        ? 'accent-[#00A887]'
+                        : selectedPortal === 'teacher'
+                        ? 'accent-[#0087A5]'
+                        : 'accent-[#FF7F2A]'
+                    }`}
+                  />
+                  <span>
+                    {language === 'ku'
+                      ? 'من ب بیر بینە ل سەر ئەڤێ ئامیرێ'
+                      : language === 'ar'
+                      ? 'تذكرني على هذا الجهاز'
+                      : 'Remember me'}
+                  </span>
+                </label>
               </div>
 
               {/* Submit Button */}
