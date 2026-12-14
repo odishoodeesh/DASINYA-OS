@@ -2612,7 +2612,7 @@ export default function App() {
                           ? 'أدخل كلمة مرور الإدارة'
                           : 'Enter admin password'
                         : selectedPortal === 'driver'
-                        ? 'PIN (123456 - 123464)'
+                        ? 'PIN (123456 - 123469)'
                         : selectedPortal === 'teacher'
                         ? '0750 XXX XXXX'
                         : language === 'ku'
@@ -4276,7 +4276,7 @@ export default function App() {
                           busState={
                             busState && typeof busState.lat === 'number'
                               ? busState
-                              : driver.id === 'drv-mohammed-abdulfatah'
+                              : driver.id === 'drv-sardar-omar'
                               ? liveBuses[DEFAULT_SUPABASE_BUS_ID] || busState
                               : busState
                           }

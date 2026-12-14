@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  * Official Dasinya Private School Bus Routes, Drivers & Verified House Coordinates
- * Parsed from Google_Keep_Document_788e3079.pdf (Pages 1-10)
+ * Updated from Bus_Control_-_BUS_CONTROL_121d7997.pdf (Pages 1-7, 14 Buses)
  */
 
 import type { StudentRecord } from './importedStudents';
@@ -132,21 +132,296 @@ export function resolveStopCoords(stop: BusStop): { lat: number; lng: number } |
 
 export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
   {
-    "id": "drv-mohammed-abdulfatah",
+    "id": "drv-sardar-omar",
     "code": "BUS-01",
     "pin": "123456",
-    "name": "محمد عبدالفتاح",
-    "nameEn": "Mohammed Abdulfatah",
-    "routeLabel": "Route 01 — Masike / Baroshke / New Duhok",
-    "routeLabelArKu": "المسار 01 — محمد عبدالفتاح",
+    "name": "سردار عمر عبدالله",
+    "nameEn": "Sardar Omar Abdullah",
+    "routeLabel": "Route 01 — Sardar Omar Abdullah",
+    "routeLabelArKu": "المسار 01 — سردار عمر عبدالله",
     "stops": [
       {
-        "id": "s01-01",
+        "id": "s-bus01-01",
         "order": 1,
-        "studentNamesLabel": "يوسف علي",
+        "studentNamesLabel": "جان لاوين • ايلا مصطفى",
         "riders": [
           {
-            "label": "يوسف علي",
+            "label": "جان لاوين",
+            "matchedStudentIds": [
+              "DPS-5020422"
+            ],
+            "gradeSectionLabel": "G2A"
+          },
+          {
+            "label": "ايلا مصطفى",
+            "matchedStudentIds": [
+              "DPS-5221838"
+            ],
+            "gradeSectionLabel": "G2A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/tdB56Miv4NVCfQiLA",
+        "lat": null,
+        "lng": null
+      },
+      {
+        "id": "s-bus01-02",
+        "order": 2,
+        "studentNamesLabel": "ھەيف ھرمان • ستير ھرمان • جوفاني جنان جبرائل",
+        "riders": [
+          {
+            "label": "ھەيف ھرمان",
+            "matchedStudentIds": [
+              "DPS-5479920"
+            ],
+            "gradeSectionLabel": "G5B"
+          },
+          {
+            "label": "ستير ھرمان",
+            "matchedStudentIds": [
+              "DPS-5479921"
+            ],
+            "gradeSectionLabel": "G5B"
+          },
+          {
+            "label": "جوفاني جنان جبرائل",
+            "matchedStudentIds": [
+              "DPS-5889382"
+            ],
+            "gradeSectionLabel": "G1B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/zt1VWCYcvtN1p5EE8",
+        "lat": 36.863906,
+        "lng": 42.981094
+      },
+      {
+        "id": "s-bus01-03",
+        "order": 3,
+        "studentNamesLabel": "جان عبدالرحمن اوسو بس",
+        "riders": [
+          {
+            "label": "جان عبدالرحمن اوسو بس",
+            "matchedStudentIds": [
+              "DPS-5471804"
+            ],
+            "gradeSectionLabel": "G1B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/2LJCyyuorTSDUQ1g6",
+        "lat": 36.863667,
+        "lng": 42.98034
+      },
+      {
+        "id": "s-bus01-04",
+        "order": 4,
+        "studentNamesLabel": "سيليا سعيد حسين • شاد سعيد",
+        "riders": [
+          {
+            "label": "سيليا سعيد حسين",
+            "matchedStudentIds": [
+              "DPS-4654212"
+            ],
+            "gradeSectionLabel": "G5B"
+          },
+          {
+            "label": "شاد سعيد",
+            "matchedStudentIds": [
+              "DPS-5317335"
+            ],
+            "gradeSectionLabel": "G1B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/sq4bC6MkdnVkBnJd9",
+        "lat": 36.862831,
+        "lng": 42.981813
+      },
+      {
+        "id": "s-bus01-05",
+        "order": 5,
+        "studentNamesLabel": "پاشا ژڤان يوسف محمود • محمد",
+        "riders": [
+          {
+            "label": "پاشا ژڤان يوسف محمود",
+            "matchedStudentIds": [
+              "DPS-5205260"
+            ],
+            "gradeSectionLabel": "G2B"
+          },
+          {
+            "label": "محمد",
+            "matchedStudentIds": []
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/mwGFTvP5Z921LvPn8",
+        "lat": 36.865978,
+        "lng": 42.982124
+      },
+      {
+        "id": "s-bus01-06",
+        "order": 6,
+        "studentNamesLabel": "بەريز المان حازم • كوزةل المان • شيماء المان",
+        "riders": [
+          {
+            "label": "بەريز المان حازم",
+            "matchedStudentIds": [
+              "DPS-743772"
+            ],
+            "gradeSectionLabel": "G9A"
+          },
+          {
+            "label": "كوزةل المان",
+            "matchedStudentIds": []
+          },
+          {
+            "label": "شيماء المان",
+            "matchedStudentIds": [
+              "DPS-5150255"
+            ],
+            "gradeSectionLabel": "G3A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/Tg7dJF1mp9V7rc8s5",
+        "lat": 36.863592,
+        "lng": 42.983788
+      },
+      {
+        "id": "s-bus01-07",
+        "order": 7,
+        "studentNamesLabel": "بيار احمد",
+        "riders": [
+          {
+            "label": "بيار احمد",
+            "matchedStudentIds": [
+              "DPS-4734311"
+            ],
+            "gradeSectionLabel": "G4B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/AfNLZA1sqzdaHpr16",
+        "lat": 36.86668,
+        "lng": 42.981076
+      },
+      {
+        "id": "s-bus01-08",
+        "order": 8,
+        "studentNamesLabel": "سارا تحسين حسن",
+        "riders": [
+          {
+            "label": "سارا تحسين حسن",
+            "matchedStudentIds": [
+              "DPS-3694739"
+            ],
+            "gradeSectionLabel": "G7A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/ufCZ4rWJmZFgYKkC6",
+        "lat": 36.8756,
+        "lng": 42.981749
+      },
+      {
+        "id": "s-bus01-09",
+        "order": 9,
+        "studentNamesLabel": "كرستيان زيا",
+        "riders": [
+          {
+            "label": "كرستيان زيا",
+            "matchedStudentIds": [
+              "DPS-4255275"
+            ],
+            "gradeSectionLabel": "G4A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/xATH1EM9kEzYCqnj8",
+        "lat": 36.875457,
+        "lng": 42.986274
+      },
+      {
+        "id": "s-bus01-10",
+        "order": 10,
+        "studentNamesLabel": "هيف عدنان محسن عبدالعزيز",
+        "riders": [
+          {
+            "label": "هيف عدنان محسن عبدالعزيز",
+            "matchedStudentIds": [
+              "DPS-5660870"
+            ],
+            "gradeSectionLabel": "G1C"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/aKNa8P8BDSLgeoUa7",
+        "lat": 36.873173,
+        "lng": 42.987113
+      },
+      {
+        "id": "s-bus01-11",
+        "order": 11,
+        "studentNamesLabel": "سهند محمد زهير",
+        "riders": [
+          {
+            "label": "سهند محمد زهير",
+            "matchedStudentIds": [
+              "DPS-760177"
+            ],
+            "gradeSectionLabel": "G8A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/Jh8JRFRUE3MEXtLHA",
+        "lat": 36.872316,
+        "lng": 42.988672
+      },
+      {
+        "id": "s-bus01-12",
+        "order": 12,
+        "studentNamesLabel": "بيلا بلند",
+        "riders": [
+          {
+            "label": "بيلا بلند",
+            "matchedStudentIds": [
+              "DPS-5561067"
+            ],
+            "gradeSectionLabel": "G1A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/sK3G5Fng1rj81DYs6",
+        "lat": 36.869678,
+        "lng": 42.997984
+      },
+      {
+        "id": "s-bus01-13",
+        "order": 13,
+        "studentNamesLabel": "لڤند عمر",
+        "riders": [
+          {
+            "label": "لڤند عمر",
+            "matchedStudentIds": [
+              "DPS-5891394"
+            ],
+            "gradeSectionLabel": "G3B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/5tnYER7WjyV2Vshd9",
+        "lat": 36.864084,
+        "lng": 42.993198
+      }
+    ]
+  },
+  {
+    "id": "drv-mohammed-abdulfatah",
+    "code": "BUS-02",
+    "pin": "123457",
+    "name": "محمد عبدالفتاح مصطفى",
+    "nameEn": "Muhammad Abdulfattah",
+    "routeLabel": "Route 02 — Muhammad Abdulfattah",
+    "routeLabelArKu": "المسار 02 — محمد عبدالفتاح مصطفى",
+    "stops": [
+      {
+        "id": "s-bus02-01",
+        "order": 1,
+        "studentNamesLabel": "يوسف على",
+        "riders": [
+          {
+            "label": "يوسف على",
             "matchedStudentIds": [
               "DPS-5857663"
             ],
@@ -158,12 +433,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.982825
       },
       {
-        "id": "s01-02",
+        "id": "s-bus02-02",
         "order": 2,
-        "studentNamesLabel": "ليفيا كاروان • هيفيان كاروان",
+        "studentNamesLabel": "ليڤيان كاروان كاظم • هيفيان كاروان",
         "riders": [
           {
-            "label": "ليفيا كاروان",
+            "label": "ليڤيان كاروان كاظم",
             "matchedStudentIds": [
               "DPS-5687010"
             ],
@@ -182,7 +457,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.016567
       },
       {
-        "id": "s01-03",
+        "id": "s-bus02-03",
         "order": 3,
         "studentNamesLabel": "ليندا كاوار • اركان كاوار",
         "riders": [
@@ -206,7 +481,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.016277
       },
       {
-        "id": "s01-04",
+        "id": "s-bus02-04",
         "order": 4,
         "studentNamesLabel": "نور سلام",
         "riders": [
@@ -220,12 +495,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.049268
       },
       {
-        "id": "s01-05",
+        "id": "s-bus02-05",
         "order": 5,
-        "studentNamesLabel": "لافين ريفينك",
+        "studentNamesLabel": "لاڤين ريڤينك",
         "riders": [
           {
-            "label": "لافين ريفينك",
+            "label": "لاڤين ريڤينك",
             "matchedStudentIds": [
               "DPS-5479136"
             ],
@@ -237,12 +512,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.049353
       },
       {
-        "id": "s01-06",
+        "id": "s-bus02-06",
         "order": 6,
-        "studentNamesLabel": "داليا رايد",
+        "studentNamesLabel": "دالیا رائد جميل احمد",
         "riders": [
           {
-            "label": "داليا رايد",
+            "label": "دالیا رائد جميل احمد",
             "matchedStudentIds": [
               "DPS-5020500"
             ],
@@ -254,20 +529,23 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.062686
       },
       {
-        "id": "s01-07",
+        "id": "s-bus02-07",
         "order": 7,
-        "studentNamesLabel": "مصطفا رزگار • نيلين رزگار",
+        "studentNamesLabel": "مصطفى رزكار محمد حسين • ايلين رزكار محمد حسين",
         "riders": [
           {
-            "label": "مصطفا رزگار",
+            "label": "مصطفى رزكار محمد حسين",
             "matchedStudentIds": [
               "DPS-5552966"
             ],
             "gradeSectionLabel": "G1B"
           },
           {
-            "label": "نيلين رزگار",
-            "matchedStudentIds": []
+            "label": "ايلين رزكار محمد حسين",
+            "matchedStudentIds": [
+              "DPS-4647807"
+            ],
+            "gradeSectionLabel": "G5B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/U3kmw62up9Qif8qR7",
@@ -275,20 +553,23 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.053828
       },
       {
-        "id": "s01-08",
+        "id": "s-bus02-08",
         "order": 8,
-        "studentNamesLabel": "لافين كوفان • لاوه ند كوفان",
+        "studentNamesLabel": "لاڤين كوفان • لاوەند كوفان",
         "riders": [
           {
-            "label": "لافين كوفان",
+            "label": "لاڤين كوفان",
             "matchedStudentIds": [
               "DPS-5148397"
             ],
             "gradeSectionLabel": "G4B"
           },
           {
-            "label": "لاوه ند كوفان",
-            "matchedStudentIds": []
+            "label": "لاوەند كوفان",
+            "matchedStudentIds": [
+              "DPS-5613613"
+            ],
+            "gradeSectionLabel": "G2B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/SCHyGw9L1KhJ7Wjk6",
@@ -296,7 +577,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.053697
       },
       {
-        "id": "s01-09",
+        "id": "s-bus02-09",
         "order": 9,
         "studentNamesLabel": "سناريا دلشاد",
         "riders": [
@@ -313,13 +594,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.053425
       },
       {
-        "id": "s01-10",
+        "id": "s-bus02-10",
         "order": 10,
-        "studentNamesLabel": "شه هرام شه به نده ر (شهرام شبندر)",
+        "studentNamesLabel": "شھرام شابندر خیری محمد",
         "riders": [
           {
-            "label": "شه هرام شه به نده ر (شهرام شبندر)",
-            "matchedStudentIds": []
+            "label": "شھرام شابندر خیری محمد",
+            "matchedStudentIds": [
+              "DPS-5592647"
+            ],
+            "gradeSectionLabel": "G1A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/u1g9bvEdwU6KRWq59",
@@ -327,12 +611,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.053697
       },
       {
-        "id": "s01-11",
+        "id": "s-bus02-11",
         "order": 11,
-        "studentNamesLabel": "بانه أدريس",
+        "studentNamesLabel": "بانە أدريس",
         "riders": [
           {
-            "label": "بانه أدريس",
+            "label": "بانە أدريس",
             "matchedStudentIds": [
               "DPS-4652675"
             ],
@@ -344,7 +628,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.046493
       },
       {
-        "id": "s01-12",
+        "id": "s-bus02-12",
         "order": 12,
         "studentNamesLabel": "سوبار أمير",
         "riders": [
@@ -361,7 +645,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.04554
       },
       {
-        "id": "s01-13",
+        "id": "s-bus02-13",
         "order": 13,
         "studentNamesLabel": "جاك رشاد • بيتانوك رشاد",
         "riders": [
@@ -385,13 +669,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.044382
       },
       {
-        "id": "s01-14",
+        "id": "s-bus02-14",
         "order": 14,
-        "studentNamesLabel": "به هيز طاهر",
+        "studentNamesLabel": "بھ هيز طاھر",
         "riders": [
           {
-            "label": "به هيز طاهر",
-            "matchedStudentIds": []
+            "label": "بھ هيز طاھر",
+            "matchedStudentIds": [
+              "DPS-5477992"
+            ],
+            "gradeSectionLabel": "G2B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/AC7iAspMBs2rx5dk9",
@@ -399,7 +686,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.042274
       },
       {
-        "id": "s01-15",
+        "id": "s-bus02-15",
         "order": 15,
         "studentNamesLabel": "كرستوفر راني",
         "riders": [
@@ -419,25 +706,24 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
   },
   {
     "id": "drv-ismail-omar",
-    "code": "BUS-02",
-    "pin": "123457",
+    "code": "BUS-03",
+    "pin": "123458",
     "name": "اسماعيل عمر عبدالله",
     "nameEn": "Ismail Omar Abdullah",
-    "routeLabel": "Route 02 — Central & East Duhok",
-    "routeLabelArKu": "المسار 02 — اسماعيل عمر عبدالله",
+    "routeLabel": "Route 03 — Ismail Omar Abdullah",
+    "routeLabelArKu": "المسار 03 — اسماعيل عمر عبدالله",
     "stops": [
       {
-        "id": "s02-01",
+        "id": "s-bus03-01",
         "order": 1,
         "studentNamesLabel": "بارز زيرفان",
         "riders": [
           {
             "label": "بارز زيرفان",
             "matchedStudentIds": [
-              "DPS-5659301",
               "DPS-4886544"
             ],
-            "gradeSectionLabel": "G2A"
+            "gradeSectionLabel": "G2C"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/Szk16KFhWNGMtoHM9",
@@ -445,7 +731,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.975701
       },
       {
-        "id": "s02-02",
+        "id": "s-bus03-02",
         "order": 2,
         "studentNamesLabel": "ادم ديار",
         "riders": [
@@ -462,9 +748,9 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.973278
       },
       {
-        "id": "s02-03",
+        "id": "s-bus03-03",
         "order": 3,
-        "studentNamesLabel": "مجيد فتاح مجيد • دافين فتاح مجيد • زانيار فتاح مجيد",
+        "studentNamesLabel": "مجيد فتاح مجيد • لافين فتاح مجيد خلف • زانيار فتاح مجيد",
         "riders": [
           {
             "label": "مجيد فتاح مجيد",
@@ -474,8 +760,11 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
             "gradeSectionLabel": "G8A"
           },
           {
-            "label": "دافين فتاح مجيد",
-            "matchedStudentIds": []
+            "label": "لافين فتاح مجيد خلف",
+            "matchedStudentIds": [
+              "DPS-4330737"
+            ],
+            "gradeSectionLabel": "G4B"
           },
           {
             "label": "زانيار فتاح مجيد",
@@ -490,12 +779,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.972353
       },
       {
-        "id": "s02-04",
+        "id": "s-bus03-04",
         "order": 4,
-        "studentNamesLabel": "جود لاوند",
+        "studentNamesLabel": "جود لاوەند شێرزاد",
         "riders": [
           {
-            "label": "جود لاوند",
+            "label": "جود لاوەند شێرزاد",
             "matchedStudentIds": [
               "DPS-5701132"
             ],
@@ -507,19 +796,19 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.972457
       },
       {
-        "id": "s02-05",
+        "id": "s-bus03-05",
         "order": 5,
-        "studentNamesLabel": "دلجان اياز عبدالله • دلناز اياز عبدالله",
+        "studentNamesLabel": "دلجان أياز عبدالرحيم • دلناز أياز عبدالرحيم حسين",
         "riders": [
           {
-            "label": "دلجان اياز عبدالله",
+            "label": "دلجان أياز عبدالرحيم",
             "matchedStudentIds": [
               "DPS-4355687"
             ],
             "gradeSectionLabel": "G5B"
           },
           {
-            "label": "دلناز اياز عبدالله",
+            "label": "دلناز أياز عبدالرحيم حسين",
             "matchedStudentIds": [
               "DPS-5530815"
             ],
@@ -531,7 +820,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.971095
       },
       {
-        "id": "s02-06",
+        "id": "s-bus03-06",
         "order": 6,
         "studentNamesLabel": "الند ماجد",
         "riders": [
@@ -548,12 +837,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.957692
       },
       {
-        "id": "s02-07",
+        "id": "s-bus03-07",
         "order": 7,
-        "studentNamesLabel": "ايان سامان رشيد",
+        "studentNamesLabel": "إيان سامان رشيد عيسى",
         "riders": [
           {
-            "label": "ايان سامان رشيد",
+            "label": "إيان سامان رشيد عيسى",
             "matchedStudentIds": [
               "DPS-5654417"
             ],
@@ -565,19 +854,19 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.954764
       },
       {
-        "id": "s02-08",
+        "id": "s-bus03-08",
         "order": 8,
-        "studentNamesLabel": "اليف لزگین كريم • دنيز لزگین كريم",
+        "studentNamesLabel": "اليف لزگين كريم • دنيز لزكين كريم حسن",
         "riders": [
           {
-            "label": "اليف لزگین كريم",
+            "label": "اليف لزگين كريم",
             "matchedStudentIds": [
               "DPS-5653516"
             ],
             "gradeSectionLabel": "G2C"
           },
           {
-            "label": "دنيز لزگین كريم",
+            "label": "دنيز لزكين كريم حسن",
             "matchedStudentIds": [
               "DPS-4919853"
             ],
@@ -589,9 +878,9 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.952685
       },
       {
-        "id": "s02-09",
+        "id": "s-bus03-09",
         "order": 9,
-        "studentNamesLabel": "علي احمد حسين • اريز احمد حسين • الا احمد حسين",
+        "studentNamesLabel": "علي احمد حسين • اريز احمد حسين • ئانا احمد حسين احمد",
         "riders": [
           {
             "label": "علي احمد حسين",
@@ -602,11 +891,17 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
           },
           {
             "label": "اريز احمد حسين",
-            "matchedStudentIds": []
+            "matchedStudentIds": [
+              "DPS-4898084"
+            ],
+            "gradeSectionLabel": "G3A"
           },
           {
-            "label": "الا احمد حسين",
-            "matchedStudentIds": []
+            "label": "ئانا احمد حسين احمد",
+            "matchedStudentIds": [
+              "DPS-4899638"
+            ],
+            "gradeSectionLabel": "G3A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/xQ9VL3ZiVNke1ko88",
@@ -614,12 +909,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.946234
       },
       {
-        "id": "s02-10",
+        "id": "s-bus03-10",
         "order": 10,
-        "studentNamesLabel": "طاهر صلاح طاهر",
+        "studentNamesLabel": "طاھر صلاح طاھر",
         "riders": [
           {
-            "label": "طاهر صلاح طاهر",
+            "label": "طاھر صلاح طاھر",
             "matchedStudentIds": [
               "DPS-4294805"
             ],
@@ -632,13 +927,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "landmarkNote": "Near DDK Restaurant, Anwar Mayi St, Duhok"
       },
       {
-        "id": "s02-11",
+        "id": "s-bus03-11",
         "order": 11,
-        "studentNamesLabel": "ته نيا حسن بهجت",
+        "studentNamesLabel": "تھنيا حسن بھجت",
         "riders": [
           {
-            "label": "ته نيا حسن بهجت",
-            "matchedStudentIds": []
+            "label": "تھنيا حسن بھجت",
+            "matchedStudentIds": [
+              "DPS-5715861"
+            ],
+            "gradeSectionLabel": "G3B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/sTwB7PL1sVPFHuZ69",
@@ -646,13 +944,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.960203
       },
       {
-        "id": "s02-12",
+        "id": "s-bus03-12",
         "order": 12,
-        "studentNamesLabel": "دليفيا محمد ميهفان رشيد",
+        "studentNamesLabel": "دليفيان ميفان محمدرشيد حجي",
         "riders": [
           {
-            "label": "دليفيا محمد ميهفان رشيد",
-            "matchedStudentIds": []
+            "label": "دليفيان ميفان محمدرشيد حجي",
+            "matchedStudentIds": [
+              "DPS-5616256"
+            ],
+            "gradeSectionLabel": "G2A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/MM5rvmHrKNT4Evv6A",
@@ -663,27 +964,27 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
   },
   {
     "id": "drv-mardan-ali",
-    "code": "BUS-03",
-    "pin": "123458",
-    "name": "مردان علي حصي",
-    "nameEn": "Mardan Ali Hasi",
-    "routeLabel": "Route 03 — West & North Duhok",
-    "routeLabelArKu": "المسار 03 — مردان علي حصي",
+    "code": "BUS-04",
+    "pin": "123459",
+    "name": "مردان على حصبي",
+    "nameEn": "Mardan Ali Hasbi",
+    "routeLabel": "Route 04 — Mardan Ali Hasbi",
+    "routeLabelArKu": "المسار 04 — مردان على حصبي",
     "stops": [
       {
-        "id": "s03-01",
+        "id": "s-bus04-01",
         "order": 1,
-        "studentNamesLabel": "وهاج احمد عبدالله • زين احمد عبدالله",
+        "studentNamesLabel": "وھاج احمد عبداللطيف • ژين احمد عبداللطيف",
         "riders": [
           {
-            "label": "وهاج احمد عبدالله",
+            "label": "وھاج احمد عبداللطيف",
             "matchedStudentIds": [
               "DPS-4167835"
             ],
             "gradeSectionLabel": "G6A"
           },
           {
-            "label": "زين احمد عبدالله",
+            "label": "ژين احمد عبداللطيف",
             "matchedStudentIds": [
               "DPS-4929890"
             ],
@@ -695,12 +996,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.905427
       },
       {
-        "id": "s03-02",
+        "id": "s-bus04-02",
         "order": 2,
-        "studentNamesLabel": "لاوي هزي عابد",
+        "studentNamesLabel": "لاوي هژي عابد",
         "riders": [
           {
-            "label": "لاوي هزي عابد",
+            "label": "لاوي هژي عابد",
             "matchedStudentIds": [
               "DPS-5436100"
             ],
@@ -712,12 +1013,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.903975
       },
       {
-        "id": "s03-03",
+        "id": "s-bus04-03",
         "order": 3,
-        "studentNamesLabel": "ايزك بشار",
+        "studentNamesLabel": "ايزيك بشار مانويل",
         "riders": [
           {
-            "label": "ايزك بشار",
+            "label": "ايزيك بشار مانويل",
             "matchedStudentIds": [
               "DPS-5889414"
             ],
@@ -729,7 +1030,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.903975
       },
       {
-        "id": "s03-04",
+        "id": "s-bus04-04",
         "order": 4,
         "studentNamesLabel": "ساندرا محسن",
         "riders": [
@@ -746,19 +1047,19 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.903975
       },
       {
-        "id": "s03-05",
+        "id": "s-bus04-05",
         "order": 5,
-        "studentNamesLabel": "امير علي جهور • ايوب علي جهور",
+        "studentNamesLabel": "امير علي جھور • ئەيوب علي جھور",
         "riders": [
           {
-            "label": "امير علي جهور",
+            "label": "امير علي جھور",
             "matchedStudentIds": [
               "DPS-3910198"
             ],
             "gradeSectionLabel": "G7A"
           },
           {
-            "label": "ايوب علي جهور",
+            "label": "ئەيوب علي جھور",
             "matchedStudentIds": [
               "DPS-5305151"
             ],
@@ -770,12 +1071,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.903975
       },
       {
-        "id": "s03-06",
+        "id": "s-bus04-06",
         "order": 6,
-        "studentNamesLabel": "مير چتو محمد",
+        "studentNamesLabel": "مير چەتو محمد",
         "riders": [
           {
-            "label": "مير چتو محمد",
+            "label": "مير چەتو محمد",
             "matchedStudentIds": [
               "DPS-3700962"
             ],
@@ -787,17 +1088,23 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.91251
       },
       {
-        "id": "s03-07",
+        "id": "s-bus04-07",
         "order": 7,
-        "studentNamesLabel": "ايلين فرهاد لزگین • الند فرهاد لزگین",
+        "studentNamesLabel": "ئێلين فرھاد لزگين كريم • ئەلند فرھاد لزگين كريم",
         "riders": [
           {
-            "label": "ايلين فرهاد لزگین",
-            "matchedStudentIds": []
+            "label": "ئێلين فرھاد لزگين كريم",
+            "matchedStudentIds": [
+              "DPS-4148942"
+            ],
+            "gradeSectionLabel": "G6A"
           },
           {
-            "label": "الند فرهاد لزگین",
-            "matchedStudentIds": []
+            "label": "ئەلند فرھاد لزگين كريم",
+            "matchedStudentIds": [
+              "DPS-795398"
+            ],
+            "gradeSectionLabel": "G6A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/Ngiyu9Jsmbo6Pb926",
@@ -805,7 +1112,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.912059
       },
       {
-        "id": "s03-08",
+        "id": "s-bus04-08",
         "order": 8,
         "studentNamesLabel": "لنا اسماعيل صالح",
         "riders": [
@@ -822,19 +1129,19 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.903328
       },
       {
-        "id": "s03-09",
+        "id": "s-bus04-09",
         "order": 9,
-        "studentNamesLabel": "روهات گوهدار سليمان • ريان گوهدار سليمان",
+        "studentNamesLabel": "روھات گوھدار سليمان • ريان گوھدار سليمان",
         "riders": [
           {
-            "label": "روهات گوهدار سليمان",
+            "label": "روھات گوھدار سليمان",
             "matchedStudentIds": [
               "DPS-4770026"
             ],
             "gradeSectionLabel": "G4A"
           },
           {
-            "label": "ريان گوهدار سليمان",
+            "label": "ريان گوھدار سليمان",
             "matchedStudentIds": [
               "DPS-5425732"
             ],
@@ -846,7 +1153,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.903328
       },
       {
-        "id": "s03-10",
+        "id": "s-bus04-10",
         "order": 10,
         "studentNamesLabel": "سليم شمال سليمان",
         "riders": [
@@ -863,7 +1170,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.91102
       },
       {
-        "id": "s03-11",
+        "id": "s-bus04-11",
         "order": 11,
         "studentNamesLabel": "لونا ارمان صدقي",
         "riders": [
@@ -883,20 +1190,20 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
   },
   {
     "id": "drv-kaifi-abdullah",
-    "code": "BUS-04",
-    "pin": "123459",
+    "code": "BUS-05",
+    "pin": "123460",
     "name": "كيفي عبدالله محمد",
-    "nameEn": "Kaifi Abdullah Mohammed",
-    "routeLabel": "Route 04 — Malta / Zirka / West",
-    "routeLabelArKu": "المسار 04 — كيفي عبدالله محمد",
+    "nameEn": "Kivi Abdullah Muhammad",
+    "routeLabel": "Route 05 — Kivi Abdullah Muhammad",
+    "routeLabelArKu": "المسار 05 — كيفي عبدالله محمد",
     "stops": [
       {
-        "id": "s04-01",
+        "id": "s-bus05-01",
         "order": 1,
-        "studentNamesLabel": "سيلين كاروان • شاد فريد • انا فريد",
+        "studentNamesLabel": "سيلين كاوارن عادل • شاد فريد • انا فريد",
         "riders": [
           {
-            "label": "سيلين كاروان",
+            "label": "سيلين كاوارن عادل",
             "matchedStudentIds": [
               "DPS-4608019"
             ],
@@ -905,13 +1212,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
           {
             "label": "شاد فريد",
             "matchedStudentIds": [
-              "DPS-4537710"
+              "DPS-5893826"
             ],
-            "gradeSectionLabel": "G4B"
+            "gradeSectionLabel": "G4A"
           },
           {
             "label": "انا فريد",
-            "matchedStudentIds": []
+            "matchedStudentIds": [
+              "DPS-5310731"
+            ],
+            "gradeSectionLabel": "G2A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/sQWCuhhPBpb5ztKt5",
@@ -919,9 +1229,9 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.958512
       },
       {
-        "id": "s04-02",
+        "id": "s-bus05-02",
         "order": 2,
-        "studentNamesLabel": "عبدالله زيد • ملك يقضان",
+        "studentNamesLabel": "عبدالله زيد • ملک یقظان صالح یونس",
         "riders": [
           {
             "label": "عبدالله زيد",
@@ -931,8 +1241,11 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
             "gradeSectionLabel": "G8A"
           },
           {
-            "label": "ملك يقضان",
-            "matchedStudentIds": []
+            "label": "ملک یقظان صالح یونس",
+            "matchedStudentIds": [
+              "DPS-5684429"
+            ],
+            "gradeSectionLabel": "G2B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/AUvW9GjXsbEG4GGt8",
@@ -940,7 +1253,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.958471
       },
       {
-        "id": "s04-03",
+        "id": "s-bus05-03",
         "order": 3,
         "studentNamesLabel": "لاوند سامي",
         "riders": [
@@ -957,12 +1270,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.960789
       },
       {
-        "id": "s04-04",
+        "id": "s-bus05-04",
         "order": 4,
-        "studentNamesLabel": "نازلي بناز",
+        "studentNamesLabel": "نازلی بناس رمضان",
         "riders": [
           {
-            "label": "نازلي بناز",
+            "label": "نازلی بناس رمضان",
             "matchedStudentIds": [
               "DPS-5894896"
             ],
@@ -974,13 +1287,14 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.963261
       },
       {
-        "id": "s04-05",
+        "id": "s-bus05-05",
         "order": 5,
-        "studentNamesLabel": "لفين فرهاد",
+        "studentNamesLabel": "لڤين فرھاد",
         "riders": [
           {
-            "label": "لفين فرهاد",
-            "matchedStudentIds": []
+            "label": "لڤين فرھاد",
+            "matchedStudentIds": [],
+            "gradeSectionLabel": "G4B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/M7uF74hzJhwcCH6q6",
@@ -988,16 +1302,19 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.951583
       },
       {
-        "id": "s04-06",
+        "id": "s-bus05-06",
         "order": 6,
-        "studentNamesLabel": "خندي چلنك • خورت چلنك",
+        "studentNamesLabel": "خھندە چلنک أحمد محمد • خورت چلنک",
         "riders": [
           {
-            "label": "خندي چلنك",
-            "matchedStudentIds": []
+            "label": "خھندە چلنک أحمد محمد",
+            "matchedStudentIds": [
+              "DPS-4623988"
+            ],
+            "gradeSectionLabel": "G5A"
           },
           {
-            "label": "خورت چلنك",
+            "label": "خورت چلنک",
             "matchedStudentIds": [
               "DPS-5851433"
             ],
@@ -1009,7 +1326,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.952688
       },
       {
-        "id": "s04-07",
+        "id": "s-bus05-07",
         "order": 7,
         "studentNamesLabel": "زانا وليد",
         "riders": [
@@ -1026,7 +1343,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.949525
       },
       {
-        "id": "s04-08",
+        "id": "s-bus05-08",
         "order": 8,
         "studentNamesLabel": "لاوك بلند",
         "riders": [
@@ -1043,21 +1360,30 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.961769
       },
       {
-        "id": "s04-09",
+        "id": "s-bus05-09",
         "order": 9,
-        "studentNamesLabel": "ژيان رضوان • هافين رضوان • ارزين رضوان",
+        "studentNamesLabel": "ژيان رضوان • هافين رضوان • ارژين رضوان",
         "riders": [
           {
             "label": "ژيان رضوان",
-            "matchedStudentIds": []
+            "matchedStudentIds": [
+              "DPS-4728697"
+            ],
+            "gradeSectionLabel": "G7A"
           },
           {
             "label": "هافين رضوان",
-            "matchedStudentIds": []
+            "matchedStudentIds": [
+              "DPS-5659353"
+            ],
+            "gradeSectionLabel": "G2C"
           },
           {
-            "label": "ارزين رضوان",
-            "matchedStudentIds": []
+            "label": "ارژين رضوان",
+            "matchedStudentIds": [
+              "DPS-4469361"
+            ],
+            "gradeSectionLabel": "G5A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/8jzbBTeib1zUjVqu7",
@@ -1065,16 +1391,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.961769
       },
       {
-        "id": "s04-10",
+        "id": "s-bus05-10",
         "order": 10,
         "studentNamesLabel": "شاد شفان • لاوك شفان",
         "riders": [
           {
             "label": "شاد شفان",
             "matchedStudentIds": [
-              "DPS-5893826"
+              "DPS-4537710"
             ],
-            "gradeSectionLabel": "G4A"
+            "gradeSectionLabel": "G4B"
           },
           {
             "label": "لاوك شفان",
@@ -1089,20 +1415,23 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.961769
       },
       {
-        "id": "s04-11",
+        "id": "s-bus05-11",
         "order": 11,
-        "studentNamesLabel": "عمر هڤال • اياد هڤال",
+        "studentNamesLabel": "عمر هه فال صلاح • ايلا هڤال",
         "riders": [
           {
-            "label": "عمر هڤال",
+            "label": "عمر هه فال صلاح",
             "matchedStudentIds": [
               "DPS-4275907"
             ],
             "gradeSectionLabel": "G6A"
           },
           {
-            "label": "اياد هڤال",
-            "matchedStudentIds": []
+            "label": "ايلا هڤال",
+            "matchedStudentIds": [
+              "DPS-5526421"
+            ],
+            "gradeSectionLabel": "G2B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/zDGufzq8oC3myTJG9",
@@ -1110,12 +1439,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.95949
       },
       {
-        "id": "s04-12",
+        "id": "s-bus05-12",
         "order": 12,
-        "studentNamesLabel": "ياد سكفان • محمد علي",
+        "studentNamesLabel": "یاد سگفان • محمد علي",
         "riders": [
           {
-            "label": "ياد سكفان",
+            "label": "یاد سگفان",
             "matchedStudentIds": [
               "DPS-4270582"
             ],
@@ -1131,12 +1460,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.967659
       },
       {
-        "id": "s04-13",
+        "id": "s-bus05-13",
         "order": 13,
-        "studentNamesLabel": "ديفيد سمير",
+        "studentNamesLabel": "ديفد سمير عبدالله",
         "riders": [
           {
-            "label": "ديفيد سمير",
+            "label": "ديفد سمير عبدالله",
             "matchedStudentIds": [
               "DPS-4355798"
             ],
@@ -1150,129 +1479,21 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
     ]
   },
   {
-    "id": "drv-sarwar-jamal",
-    "code": "BUS-05",
-    "pin": "123460",
-    "name": "سرور جمال حسن",
-    "nameEn": "Sarwar Jamal Hassan",
-    "routeLabel": "Route 05 — Sarwar Jamal Hassan",
-    "routeLabelArKu": "المسار 05 — سرور جمال حسن",
-    "stops": [
-      {
-        "id": "s05-01",
-        "order": 1,
-        "studentNamesLabel": "الين طارق",
-        "riders": [
-          {
-            "label": "الين طارق",
-            "matchedStudentIds": [
-              "DPS-5376011"
-            ],
-            "gradeSectionLabel": "G3A"
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/BCmSk13P5GgiWbbA7",
-        "lat": 36.85689,
-        "lng": 42.996164
-      },
-      {
-        "id": "s05-02",
-        "order": 2,
-        "studentNamesLabel": "بان نزار",
-        "riders": [
-          {
-            "label": "بان نزار",
-            "matchedStudentIds": []
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/SPW9TZWsGkPs6egp6",
-        "lat": 36.858446,
-        "lng": 43.004182
-      },
-      {
-        "id": "s05-03",
-        "order": 3,
-        "studentNamesLabel": "بارز نيجيرفان",
-        "riders": [
-          {
-            "label": "بارز نيجيرفان",
-            "matchedStudentIds": []
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/LYRck1a6VFGJCsbAA",
-        "lat": 36.858299,
-        "lng": 43.008275
-      },
-      {
-        "id": "s05-04",
-        "order": 4,
-        "studentNamesLabel": "هاژه هاوار",
-        "riders": [
-          {
-            "label": "هاژه هاوار",
-            "matchedStudentIds": []
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/9ZkyCWPV3EShnQbp7",
-        "lat": 36.858797,
-        "lng": 43.01402
-      },
-      {
-        "id": "s05-05",
-        "order": 5,
-        "studentNamesLabel": "احمد حازم",
-        "riders": [
-          {
-            "label": "احمد حازم",
-            "matchedStudentIds": [
-              "DPS-3607737"
-            ],
-            "gradeSectionLabel": "G7A"
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/dKZkYiUqsgXp9c5A9",
-        "lat": 36.85299,
-        "lng": 43.028562
-      },
-      {
-        "id": "s05-06",
-        "order": 6,
-        "studentNamesLabel": "الان محمد • محمد اسماعيل",
-        "riders": [
-          {
-            "label": "الان محمد",
-            "matchedStudentIds": []
-          },
-          {
-            "label": "محمد اسماعيل",
-            "matchedStudentIds": [
-              "DPS-5304478"
-            ],
-            "gradeSectionLabel": "G1A"
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/siHJDszzQdo7AKyu5",
-        "lat": 36.851958,
-        "lng": 43.039295
-      }
-    ]
-  },
-  {
     "id": "drv-abdullah-ahmad",
     "code": "BUS-06",
     "pin": "123461",
     "name": "عبدالله احمد عبدالله",
-    "nameEn": "Abdullah Ahmad Abdullah",
-    "routeLabel": "Route 06 — Abdullah Ahmad Abdullah",
+    "nameEn": "Abdullah Ahmed Abdullah",
+    "routeLabel": "Route 06 — Abdullah Ahmed Abdullah",
     "routeLabelArKu": "المسار 06 — عبدالله احمد عبدالله",
     "stops": [
       {
-        "id": "s06-01",
+        "id": "s-bus06-01",
         "order": 1,
-        "studentNamesLabel": "وسيم",
+        "studentNamesLabel": "وسيم شيرزاد صالح احمد",
         "riders": [
           {
-            "label": "وسيم",
+            "label": "وسيم شيرزاد صالح احمد",
             "matchedStudentIds": [
               "DPS-5474039"
             ],
@@ -1284,12 +1505,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.982848
       },
       {
-        "id": "s06-02",
+        "id": "s-bus06-02",
         "order": 2,
-        "studentNamesLabel": "ايان",
+        "studentNamesLabel": "ايان سامان رشيد عيسى",
         "riders": [
           {
-            "label": "ايان",
+            "label": "ايان سامان رشيد عيسى",
             "matchedStudentIds": [
               "DPS-5654417"
             ],
@@ -1301,26 +1522,19 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.98686
       },
       {
-        "id": "s06-03",
+        "id": "s-bus06-03",
         "order": 3,
-        "studentNamesLabel": "محمد",
+        "studentNamesLabel": "محمد • بروج نيرون تحسين صالح",
         "riders": [
           {
             "label": "محمد",
-            "matchedStudentIds": []
-          }
-        ],
-        "googleMapsUrl": null,
-        "lat": null,
-        "lng": null
-      },
-      {
-        "id": "s06-04",
-        "order": 4,
-        "studentNamesLabel": "بروج",
-        "riders": [
+            "matchedStudentIds": [
+              "DPS-4901951"
+            ],
+            "gradeSectionLabel": "G3A"
+          },
           {
-            "label": "بروج",
+            "label": "بروج نيرون تحسين صالح",
             "matchedStudentIds": [
               "DPS-4921955"
             ],
@@ -1332,15 +1546,14 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.003359
       },
       {
-        "id": "s06-05",
-        "order": 5,
+        "id": "s-bus06-04",
+        "order": 4,
         "studentNamesLabel": "عمر",
         "riders": [
           {
             "label": "عمر",
             "matchedStudentIds": [
-              "DPS-4900969",
-              "DPS-4275907"
+              "DPS-4900969"
             ],
             "gradeSectionLabel": "G2B"
           }
@@ -1350,12 +1563,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.009625
       },
       {
-        "id": "s06-06",
-        "order": 6,
-        "studentNamesLabel": "هاري",
+        "id": "s-bus06-05",
+        "order": 5,
+        "studentNamesLabel": "هاري ئامانج مصطفى نجمان",
         "riders": [
           {
-            "label": "هاري",
+            "label": "هاري ئامانج مصطفى نجمان",
             "matchedStudentIds": [
               "DPS-4963172"
             ],
@@ -1367,20 +1580,19 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.015918
       },
       {
-        "id": "s06-07",
-        "order": 7,
-        "studentNamesLabel": "انا • زكريا",
+        "id": "s-bus06-06",
+        "order": 6,
+        "studentNamesLabel": "انا 6A • زكريا پێشکھڤت عبدالکریم",
         "riders": [
           {
-            "label": "انا",
+            "label": "انا 6A",
             "matchedStudentIds": [
-              "DPS-4399014",
-              "DPS-3892374"
+              "DPS-4206756"
             ],
-            "gradeSectionLabel": "G4B"
+            "gradeSectionLabel": "G6A"
           },
           {
-            "label": "زكريا",
+            "label": "زكريا پێشکھڤت عبدالکریم",
             "matchedStudentIds": [
               "DPS-4661926"
             ],
@@ -1392,12 +1604,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.016233
       },
       {
-        "id": "s06-08",
-        "order": 8,
-        "studentNamesLabel": "شوكت",
+        "id": "s-bus06-07",
+        "order": 7,
+        "studentNamesLabel": "شوکت مزیر شوکت عابد",
         "riders": [
           {
-            "label": "شوكت",
+            "label": "شوکت مزیر شوکت عابد",
             "matchedStudentIds": [
               "DPS-5502432"
             ],
@@ -1409,13 +1621,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.014543
       },
       {
-        "id": "s06-09",
-        "order": 9,
-        "studentNamesLabel": "ادم",
+        "id": "s-bus06-08",
+        "order": 8,
+        "studentNamesLabel": "ادم زیاد",
         "riders": [
           {
-            "label": "ادم",
-            "matchedStudentIds": []
+            "label": "ادم زیاد",
+            "matchedStudentIds": [
+              "DPS-5505766"
+            ],
+            "gradeSectionLabel": "G2B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/xy5ADhFEwq6RbF8G6",
@@ -1423,13 +1638,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.010664
       },
       {
-        "id": "s06-10",
-        "order": 10,
-        "studentNamesLabel": "ياد",
+        "id": "s-bus06-09",
+        "order": 9,
+        "studentNamesLabel": "یاد ئالان",
         "riders": [
           {
-            "label": "ياد",
-            "matchedStudentIds": []
+            "label": "یاد ئالان",
+            "matchedStudentIds": [
+              "DPS-4497886"
+            ],
+            "gradeSectionLabel": "G5A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/GV9aD6Wkr4iJ6xrj6",
@@ -1437,12 +1655,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.010113
       },
       {
-        "id": "s06-11",
-        "order": 11,
-        "studentNamesLabel": "اتروش",
+        "id": "s-bus06-10",
+        "order": 10,
+        "studentNamesLabel": "اتروش سردار جمیل محمدامین",
         "riders": [
           {
-            "label": "اتروش",
+            "label": "اتروش سردار جمیل محمدامین",
             "matchedStudentIds": [
               "DPS-5460290"
             ],
@@ -1454,17 +1672,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 43.00698
       },
       {
-        "id": "s06-12",
-        "order": 12,
-        "studentNamesLabel": "ايلين",
+        "id": "s-bus06-11",
+        "order": 11,
+        "studentNamesLabel": "بیلین نوزاد",
         "riders": [
           {
-            "label": "ايلين",
+            "label": "بیلین نوزاد",
             "matchedStudentIds": [
-              "DPS-5598224",
-              "DPS-4647807"
+              "DPS-5360778"
             ],
-            "gradeSectionLabel": "G2C"
+            "gradeSectionLabel": "G2A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/bYwHBXJ7aUVraTL89",
@@ -1472,13 +1689,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.994293
       },
       {
-        "id": "s06-13",
-        "order": 13,
-        "studentNamesLabel": "مرام",
+        "id": "s-bus06-12",
+        "order": 12,
+        "studentNamesLabel": "مهران چەپەر رمزی احمد",
         "riders": [
           {
-            "label": "مرام",
-            "matchedStudentIds": []
+            "label": "مهران چەپەر رمزی احمد",
+            "matchedStudentIds": [
+              "DPS-4946619"
+            ],
+            "gradeSectionLabel": "G2B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/uCTdK4LULkDvrQ91A",
@@ -1486,19 +1706,19 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.985838
       },
       {
-        "id": "s06-14",
-        "order": 14,
-        "studentNamesLabel": "شايا • شيلا",
+        "id": "s-bus06-13",
+        "order": 13,
+        "studentNamesLabel": "شايا ھەڤگر عابد سليمان • شيلا هه فكر عابد سليمان",
         "riders": [
           {
-            "label": "شايا",
+            "label": "شايا ھەڤگر عابد سليمان",
             "matchedStudentIds": [
               "DPS-4537705"
             ],
             "gradeSectionLabel": "G4A"
           },
           {
-            "label": "شيلا",
+            "label": "شيلا هه فكر عابد سليمان",
             "matchedStudentIds": [
               "DPS-5041430"
             ],
@@ -1510,13 +1730,23 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.96329
       },
       {
-        "id": "s06-15",
-        "order": 15,
-        "studentNamesLabel": "علي هه يف",
+        "id": "s-bus06-14",
+        "order": 14,
+        "studentNamesLabel": "هه يف نيجيرفان • علي نيجيرفان",
         "riders": [
           {
-            "label": "علي هه يف",
-            "matchedStudentIds": []
+            "label": "هه يف نيجيرفان",
+            "matchedStudentIds": [
+              "DPS-4944998"
+            ],
+            "gradeSectionLabel": "G3B"
+          },
+          {
+            "label": "علي نيجيرفان",
+            "matchedStudentIds": [
+              "DPS-5685651"
+            ],
+            "gradeSectionLabel": "G1C"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/QaDQ1JeRJbj8XHt77",
@@ -1529,13 +1759,13 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
     "id": "drv-abdulqadir-rashid",
     "code": "BUS-07",
     "pin": "123462",
-    "name": "عبدالقادر رشيد سعدي",
-    "nameEn": "Abdulqadir Rashid Saadi",
-    "routeLabel": "Route 07 — Abdulqadir Rashid Saadi",
-    "routeLabelArKu": "المسار 07 — عبدالقادر رشيد سعدي",
+    "name": "قادر رشيد سعدى",
+    "nameEn": "Qadir Rashid Saadi",
+    "routeLabel": "Route 07 — Qadir Rashid Saadi",
+    "routeLabelArKu": "المسار 07 — قادر رشيد سعدى",
     "stops": [
       {
-        "id": "s07-01",
+        "id": "s-bus07-01",
         "order": 1,
         "studentNamesLabel": "يحيى فاخر",
         "riders": [
@@ -1552,7 +1782,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.933702
       },
       {
-        "id": "s07-02",
+        "id": "s-bus07-02",
         "order": 2,
         "studentNamesLabel": "ديفد فهد",
         "riders": [
@@ -1569,30 +1799,33 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.938315
       },
       {
-        "id": "s07-03",
+        "id": "s-bus07-03",
         "order": 3,
-        "studentNamesLabel": "حسين لشگر • سيلا لشگر • ايلا لشكر • ميلا لشكر",
+        "studentNamesLabel": "حسين لشكر حسين • سیلا لشکھر حسین عمرخان • ئیلا لشکھر حسین عمرخان • میلا لشکھر حسین عمرخان",
         "riders": [
           {
-            "label": "حسين لشگر",
+            "label": "حسين لشكر حسين",
             "matchedStudentIds": [
               "DPS-5479319"
             ],
             "gradeSectionLabel": "G4B"
           },
           {
-            "label": "سيلا لشگر",
+            "label": "سیلا لشکھر حسین عمرخان",
             "matchedStudentIds": [
               "DPS-3655557"
             ],
             "gradeSectionLabel": "G7A"
           },
           {
-            "label": "ايلا لشكر",
-            "matchedStudentIds": []
+            "label": "ئیلا لشکھر حسین عمرخان",
+            "matchedStudentIds": [
+              "DPS-5536506"
+            ],
+            "gradeSectionLabel": "G1C"
           },
           {
-            "label": "ميلا لشكر",
+            "label": "میلا لشکھر حسین عمرخان",
             "matchedStudentIds": [
               "DPS-5479322"
             ],
@@ -1604,12 +1837,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.939304
       },
       {
-        "id": "s07-04",
+        "id": "s-bus07-04",
         "order": 4,
-        "studentNamesLabel": "ارجان زياد",
+        "studentNamesLabel": "أرجان زیاد علی جانگیر",
         "riders": [
           {
-            "label": "ارجان زياد",
+            "label": "أرجان زیاد علی جانگیر",
             "matchedStudentIds": [
               "DPS-4907069"
             ],
@@ -1621,13 +1854,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.940189
       },
       {
-        "id": "s07-05",
+        "id": "s-bus07-05",
         "order": 5,
-        "studentNamesLabel": "اريز بيار",
+        "studentNamesLabel": "پاریز بیار فتاح جمیل",
         "riders": [
           {
-            "label": "اريز بيار",
-            "matchedStudentIds": []
+            "label": "پاریز بیار فتاح جمیل",
+            "matchedStudentIds": [
+              "DPS-5622623"
+            ],
+            "gradeSectionLabel": "G1A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/uuq6pzDstqEfnDo59",
@@ -1635,9 +1871,9 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.938978
       },
       {
-        "id": "s07-06",
+        "id": "s-bus07-06",
         "order": 6,
-        "studentNamesLabel": "زانا نزار • بيل نزار",
+        "studentNamesLabel": "زانا نزار • بيل نزار نادر يونس",
         "riders": [
           {
             "label": "زانا نزار",
@@ -1647,7 +1883,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
             "gradeSectionLabel": "G4A"
           },
           {
-            "label": "بيل نزار",
+            "label": "بيل نزار نادر يونس",
             "matchedStudentIds": [
               "DPS-4564411"
             ],
@@ -1659,13 +1895,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.941981
       },
       {
-        "id": "s07-07",
+        "id": "s-bus07-07",
         "order": 7,
-        "studentNamesLabel": "ديفد فاروش",
+        "studentNamesLabel": "داڤید ڤاروش اونیک",
         "riders": [
           {
-            "label": "ديفد فاروش",
-            "matchedStudentIds": []
+            "label": "داڤید ڤاروش اونیک",
+            "matchedStudentIds": [
+              "DPS-3655795"
+            ],
+            "gradeSectionLabel": "G8A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/j1AWh7XWXoXDUzHh8",
@@ -1673,12 +1912,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.941923
       },
       {
-        "id": "s07-08",
+        "id": "s-bus07-08",
         "order": 8,
-        "studentNamesLabel": "لاوي ديار",
+        "studentNamesLabel": "لاوی دیار",
         "riders": [
           {
-            "label": "لاوي ديار",
+            "label": "لاوی دیار",
             "matchedStudentIds": [
               "DPS-5475720"
             ],
@@ -1690,12 +1929,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.944009
       },
       {
-        "id": "s07-09",
+        "id": "s-bus07-09",
         "order": 9,
-        "studentNamesLabel": "كاران كارزان",
+        "studentNamesLabel": "کاران کارزان",
         "riders": [
           {
-            "label": "كاران كارزان",
+            "label": "کاران کارزان",
             "matchedStudentIds": [
               "DPS-5622741"
             ],
@@ -1707,13 +1946,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.947445
       },
       {
-        "id": "s07-10",
+        "id": "s-bus07-10",
         "order": 10,
-        "studentNamesLabel": "بانا اوميد",
+        "studentNamesLabel": "اناء اوميد شاهجان محمد طاهر",
         "riders": [
           {
-            "label": "بانا اوميد",
-            "matchedStudentIds": []
+            "label": "اناء اوميد شاهجان محمد طاهر",
+            "matchedStudentIds": [
+              "DPS-4919054"
+            ],
+            "gradeSectionLabel": "G2B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/mp6FLh692xRDFnjJ6",
@@ -1721,15 +1963,14 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.946691
       },
       {
-        "id": "s07-11",
+        "id": "s-bus07-11",
         "order": 11,
         "studentNamesLabel": "محمد مصطفى",
         "riders": [
           {
             "label": "محمد مصطفى",
             "matchedStudentIds": [
-              "DPS-5426447",
-              "DPS-4610823"
+              "DPS-5426447"
             ],
             "gradeSectionLabel": "G1B"
           }
@@ -1739,12 +1980,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.946077
       },
       {
-        "id": "s07-12",
+        "id": "s-bus07-12",
         "order": 12,
-        "studentNamesLabel": "جودي عمر",
+        "studentNamesLabel": "جودی عمر",
         "riders": [
           {
-            "label": "جودي عمر",
+            "label": "جودی عمر",
             "matchedStudentIds": [
               "DPS-5501794"
             ],
@@ -1756,7 +1997,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.941903
       },
       {
-        "id": "s07-13",
+        "id": "s-bus07-13",
         "order": 13,
         "studentNamesLabel": "شاهي احسان",
         "riders": [
@@ -1773,12 +2014,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.918093
       },
       {
-        "id": "s07-14",
+        "id": "s-bus07-14",
         "order": 14,
-        "studentNamesLabel": "هيوا عبدالرحمن",
+        "studentNamesLabel": "ھیوا عبدالرحمن",
         "riders": [
           {
-            "label": "هيوا عبدالرحمن",
+            "label": "ھیوا عبدالرحمن",
             "matchedStudentIds": [
               "DPS-5654529"
             ],
@@ -1795,13 +2036,13 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
     "id": "drv-dilgash",
     "code": "BUS-08",
     "pin": "123463",
-    "name": "دلگش",
-    "nameEn": "Dilgash",
-    "routeLabel": "Route 08 — KRO / Mazi / Anwar Mayi",
-    "routeLabelArKu": "المسار 08 — دلگش",
+    "name": "دلگش جميل حسن",
+    "nameEn": "Dilgash Jameel Hassan",
+    "routeLabel": "Route 08 — Dilgash Jameel Hassan",
+    "routeLabelArKu": "المسار 08 — دلگش جميل حسن",
     "stops": [
       {
-        "id": "s08-01",
+        "id": "s-bus08-01",
         "order": 1,
         "studentNamesLabel": "ادم ديفد",
         "riders": [
@@ -1816,13 +2057,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "landmarkNote": "Near Duhok Polytechnic University, Mazi Qr"
       },
       {
-        "id": "s08-02",
+        "id": "s-bus08-02",
         "order": 2,
-        "studentNamesLabel": "ايلين فرياد",
+        "studentNamesLabel": "الين فرياد محمد",
         "riders": [
           {
-            "label": "ايلين فرياد",
-            "matchedStudentIds": []
+            "label": "الين فرياد محمد",
+            "matchedStudentIds": [
+              "DPS-2516265"
+            ],
+            "gradeSectionLabel": "G8A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/7qHCcSu6QpVecpRG8",
@@ -1831,7 +2075,7 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "landmarkNote": "Near Callenza24, Anwar Mayi Rd, Duhok"
       },
       {
-        "id": "s08-03",
+        "id": "s-bus08-03",
         "order": 3,
         "studentNamesLabel": "يوسف عبدالخالق",
         "riders": [
@@ -1846,13 +2090,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "landmarkNote": "K.R.O (VX6C+XVG), Duhok"
       },
       {
-        "id": "s08-04",
+        "id": "s-bus08-04",
         "order": 4,
-        "studentNamesLabel": "بريز اوميد",
+        "studentNamesLabel": "بەريز اوميد نجيب محمد",
         "riders": [
           {
-            "label": "بريز اوميد",
-            "matchedStudentIds": []
+            "label": "بەريز اوميد نجيب محمد",
+            "matchedStudentIds": [
+              "DPS-4242469"
+            ],
+            "gradeSectionLabel": "G5A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/HaJHZSr5YbTrTgEr5",
@@ -1861,13 +2108,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "landmarkNote": "Near DDK Restaurant, Anwar Mayi St, Duhok"
       },
       {
-        "id": "s08-05",
+        "id": "s-bus08-05",
         "order": 5,
-        "studentNamesLabel": "هيفا شيور",
+        "studentNamesLabel": "هيڤا شيوەر شيرزاد محمد",
         "riders": [
           {
-            "label": "هيفا شيور",
-            "matchedStudentIds": []
+            "label": "هيڤا شيوەر شيرزاد محمد",
+            "matchedStudentIds": [
+              "DPS-5526417"
+            ],
+            "gradeSectionLabel": "G2A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/UuLHFkUrbBWEtufJ8",
@@ -1876,9 +2126,9 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "landmarkNote": "Near Duhok Mall, Qazi Mohammad Rd"
       },
       {
-        "id": "s08-06",
+        "id": "s-bus08-06",
         "order": 6,
-        "studentNamesLabel": "باران شيرزاد",
+        "studentNamesLabel": "باران شيرزاد • هيوا شيروان • محمد داود عبدالسلام یاسین",
         "riders": [
           {
             "label": "باران شيرزاد",
@@ -1886,38 +2136,16 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
               "DPS-5434248"
             ],
             "gradeSectionLabel": "G1C"
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/BgWMXGVnKf3E6i9f8",
-        "lat": 36.870312,
-        "lng": 42.967109,
-        "landmarkNote": "Near Judi Mosque (VXC8+4RH), Duhok"
-      },
-      {
-        "id": "s08-07",
-        "order": 7,
-        "studentNamesLabel": "هيوا شيروان",
-        "riders": [
+          },
           {
             "label": "هيوا شيروان",
             "matchedStudentIds": [
               "DPS-5511735"
             ],
             "gradeSectionLabel": "G2A"
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/BgWMXGVnKf3E6i9f8",
-        "lat": 36.870312,
-        "lng": 42.967109,
-        "landmarkNote": "Near Judi Mosque (VXC8+4RH), Duhok"
-      },
-      {
-        "id": "s08-08",
-        "order": 8,
-        "studentNamesLabel": "محمد داوود",
-        "riders": [
+          },
           {
-            "label": "محمد داوود",
+            "label": "محمد داود عبدالسلام یاسین",
             "matchedStudentIds": [
               "DPS-5472575"
             ],
@@ -1930,53 +2158,30 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "landmarkNote": "Near Judi Mosque (VXC8+4RH), Duhok"
       },
       {
-        "id": "s08-09",
-        "order": 9,
-        "studentNamesLabel": "محمد باوان",
+        "id": "s-bus08-07",
+        "order": 7,
+        "studentNamesLabel": "محمد پاوان • میر وارڤین قادر احمد • محمد مصطفى حسین رشاد",
         "riders": [
           {
-            "label": "محمد باوان",
+            "label": "محمد پاوان",
             "matchedStudentIds": [
               "DPS-5424807"
             ],
             "gradeSectionLabel": "G1B"
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/84c8rMX3tegEp9za8",
-        "lat": 36.86285,
-        "lng": 42.9718,
-        "landmarkNote": "Near Grnjin Dental Center, KRO Horses Roundabout, Duhok"
-      },
-      {
-        "id": "s08-10",
-        "order": 10,
-        "studentNamesLabel": "مير وارڤين",
-        "riders": [
+          },
           {
-            "label": "مير وارڤين",
+            "label": "میر وارڤین قادر احمد",
             "matchedStudentIds": [
               "DPS-5604539"
             ],
             "gradeSectionLabel": "G1B"
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/84c8rMX3tegEp9za8",
-        "lat": 36.86285,
-        "lng": 42.9718,
-        "landmarkNote": "Near Grnjin Dental Center, KRO Horses Roundabout, Duhok"
-      },
-      {
-        "id": "s08-11",
-        "order": 11,
-        "studentNamesLabel": "محمد مصطفى",
-        "riders": [
+          },
           {
-            "label": "محمد مصطفى",
+            "label": "محمد مصطفى حسین رشاد",
             "matchedStudentIds": [
-              "DPS-5426447",
               "DPS-4610823"
             ],
-            "gradeSectionLabel": "G1B"
+            "gradeSectionLabel": "G5B"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/84c8rMX3tegEp9za8",
@@ -1985,29 +2190,17 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "landmarkNote": "Near Grnjin Dental Center, KRO Horses Roundabout, Duhok"
       },
       {
-        "id": "s08-12",
-        "order": 12,
-        "studentNamesLabel": "لاوند حكمت",
+        "id": "s-bus08-08",
+        "order": 8,
+        "studentNamesLabel": "لاوەند حکمت محمد • ايدن وسيم • ملك وسيم",
         "riders": [
           {
-            "label": "لاوند حكمت",
+            "label": "لاوەند حکمت محمد",
             "matchedStudentIds": [
-              "DPS-5436100",
               "DPS-901534"
             ],
-            "gradeSectionLabel": "G1B"
-          }
-        ],
-        "googleMapsUrl": "https://maps.app.goo.gl/vKNoo4WZUJHm7TpGA",
-        "lat": 36.867238,
-        "lng": 42.971672,
-        "landmarkNote": "Near Depar Mall, Qazi Mohammad Rd (VX8C+VMV), Duhok"
-      },
-      {
-        "id": "s08-13",
-        "order": 13,
-        "studentNamesLabel": "ايدن وسيم • ملك وسيم",
-        "riders": [
+            "gradeSectionLabel": "G9A"
+          },
           {
             "label": "ايدن وسيم",
             "matchedStudentIds": [
@@ -2034,18 +2227,18 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
     "id": "drv-safeen",
     "code": "BUS-09",
     "pin": "123464",
-    "name": "سفين",
-    "nameEn": "Safeen",
-    "routeLabel": "Route 09 — Safeen",
-    "routeLabelArKu": "المسار 09 — سفين",
+    "name": "سفين سفر حسني",
+    "nameEn": "Safin Safar Husny",
+    "routeLabel": "Route 09 — Safin Safar Husny",
+    "routeLabelArKu": "المسار 09 — سفين سفر حسني",
     "stops": [
       {
-        "id": "s09-01",
+        "id": "s-bus09-01",
         "order": 1,
-        "studentNamesLabel": "نور زيرك 6a",
+        "studentNamesLabel": "نور زيره ك محمد 6A",
         "riders": [
           {
-            "label": "نور زيرك 6a",
+            "label": "نور زيره ك محمد 6A",
             "matchedStudentIds": [
               "DPS-4127307"
             ],
@@ -2057,42 +2250,48 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.94894
       },
       {
-        "id": "s09-02",
+        "id": "s-bus09-02",
         "order": 2,
-        "studentNamesLabel": "لارين • لانا 7A • شاه • شالين 8A • داريان • سالم چلك • كرستيان 8A",
+        "studentNamesLabel": "لارين عماد خليل ابراهيم • لانا عيماد خليل ابراهيم • شاه • شالين هيمن محمد 8A • داریان محمد امین سعید • سالم چلنک سالم مصطفى • كرستيان 8A",
         "riders": [
           {
-            "label": "لارين",
+            "label": "لارين عماد خليل ابراهيم",
             "matchedStudentIds": [
               "DPS-4619923"
             ],
             "gradeSectionLabel": "G5B"
           },
           {
-            "label": "لانا 7A",
-            "matchedStudentIds": []
+            "label": "لانا عيماد خليل ابراهيم",
+            "matchedStudentIds": [
+              "DPS-5848950"
+            ],
+            "gradeSectionLabel": "G1A"
           },
           {
             "label": "شاه",
             "matchedStudentIds": []
           },
           {
-            "label": "شالين 8A",
+            "label": "شالين هيمن محمد 8A",
             "matchedStudentIds": [
               "DPS-587533"
             ],
             "gradeSectionLabel": "G8A"
           },
           {
-            "label": "داريان",
+            "label": "داریان محمد امین سعید",
             "matchedStudentIds": [
               "DPS-5880787"
             ],
             "gradeSectionLabel": "G1A"
           },
           {
-            "label": "سالم چلك",
-            "matchedStudentIds": []
+            "label": "سالم چلنک سالم مصطفى",
+            "matchedStudentIds": [
+              "DPS-5459800"
+            ],
+            "gradeSectionLabel": "G1B"
           },
           {
             "label": "كرستيان 8A",
@@ -2107,12 +2306,12 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.946884
       },
       {
-        "id": "s09-03",
+        "id": "s-bus09-03",
         "order": 3,
-        "studentNamesLabel": "ايفا فاضل",
+        "studentNamesLabel": "ئیفا فاضل احمد",
         "riders": [
           {
-            "label": "ايفا فاضل",
+            "label": "ئیفا فاضل احمد",
             "matchedStudentIds": [
               "DPS-5892688"
             ],
@@ -2124,23 +2323,26 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.94584
       },
       {
-        "id": "s09-04",
+        "id": "s-bus09-04",
         "order": 4,
-        "studentNamesLabel": "أرجن 2A • تانيا 5A • قيس 7A • ايلا • ايفا بوتان 2A",
+        "studentNamesLabel": "أرجان زیاد علی جانگیر 2A • تانیا عصمت محمود محمد 5A • قیس موید طارق شوباص 7A • ايلا • ئیڤا بوتان برھان محمد أمین 2A",
         "riders": [
           {
-            "label": "أرجن 2A",
-            "matchedStudentIds": []
+            "label": "أرجان زیاد علی جانگیر 2A",
+            "matchedStudentIds": [
+              "DPS-4907069"
+            ],
+            "gradeSectionLabel": "G2A"
           },
           {
-            "label": "تانيا 5A",
+            "label": "تانیا عصمت محمود محمد 5A",
             "matchedStudentIds": [
               "DPS-4312375"
             ],
             "gradeSectionLabel": "G5A"
           },
           {
-            "label": "قيس 7A",
+            "label": "قیس موید طارق شوباص 7A",
             "matchedStudentIds": [
               "DPS-3694966"
             ],
@@ -2148,11 +2350,17 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
           },
           {
             "label": "ايلا",
-            "matchedStudentIds": []
+            "matchedStudentIds": [
+              "DPS-5526378"
+            ],
+            "gradeSectionLabel": "G1A"
           },
           {
-            "label": "ايفا بوتان 2A",
-            "matchedStudentIds": []
+            "label": "ئیڤا بوتان برھان محمد أمین 2A",
+            "matchedStudentIds": [
+              "DPS-5334688"
+            ],
+            "gradeSectionLabel": "G2A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/EcZKadmJJf3XsZ4v8",
@@ -2160,20 +2368,26 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.946369
       },
       {
-        "id": "s09-05",
+        "id": "s-bus09-05",
         "order": 5,
-        "studentNamesLabel": "كريستوفر 2C • بوپەر 6A • ايلاف عمر 2",
+        "studentNamesLabel": "كرستوفر راني 2C • بويەر امين عمر 6A • ايلاف عمر 2A",
         "riders": [
           {
-            "label": "كريستوفر 2C",
-            "matchedStudentIds": []
+            "label": "كرستوفر راني 2C",
+            "matchedStudentIds": [
+              "DPS-5659350"
+            ],
+            "gradeSectionLabel": "G2C"
           },
           {
-            "label": "بوپەر 6A",
-            "matchedStudentIds": []
+            "label": "بويەر امين عمر 6A",
+            "matchedStudentIds": [
+              "DPS-4300491"
+            ],
+            "gradeSectionLabel": "G6A"
           },
           {
-            "label": "ايلاف عمر 2",
+            "label": "ايلاف عمر 2A",
             "matchedStudentIds": [
               "DPS-5526405"
             ],
@@ -2185,18 +2399,688 @@ export const BUS_DRIVER_ROUTES: BusDriverRoute[] = [
         "lng": 42.94612
       },
       {
-        "id": "s09-06",
+        "id": "s-bus09-06",
         "order": 6,
-        "studentNamesLabel": "ميلا هكار 5A",
+        "studentNamesLabel": "میلا ھەکار نافع رمضان 5A",
         "riders": [
           {
-            "label": "ميلا هكار 5A",
-            "matchedStudentIds": []
+            "label": "میلا ھەکار نافع رمضان 5A",
+            "matchedStudentIds": [
+              "DPS-4944226"
+            ],
+            "gradeSectionLabel": "G5A"
           }
         ],
         "googleMapsUrl": "https://maps.app.goo.gl/VUrR7T3Shfug5Ei46",
         "lat": 36.851427,
         "lng": 42.938695
+      }
+    ]
+  },
+  {
+    "id": "drv-kamiran-ramadan",
+    "code": "BUS-10",
+    "pin": "123465",
+    "name": "كاميران محمد رمضان",
+    "nameEn": "Kamiran Muhammad Ramadan",
+    "routeLabel": "Route 10 — Kamiran Muhammad Ramadan",
+    "routeLabelArKu": "المسار 10 — كاميران محمد رمضان",
+    "stops": [
+      {
+        "id": "s-bus10-01",
+        "order": 1,
+        "studentNamesLabel": "ساڤان",
+        "riders": [
+          {
+            "label": "ساڤان",
+            "matchedStudentIds": [
+              "DPS-5438626"
+            ],
+            "gradeSectionLabel": "G2B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/NjqPUQ6PSPvkMbFs7",
+        "lat": 36.864051,
+        "lng": 42.956016
+      },
+      {
+        "id": "s-bus10-02",
+        "order": 2,
+        "studentNamesLabel": "ماربیل",
+        "riders": [
+          {
+            "label": "ماربیل",
+            "matchedStudentIds": [
+              "DPS-4289451"
+            ],
+            "gradeSectionLabel": "G5A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/TAaBvSsBwkAduAmg9",
+        "lat": 36.872513,
+        "lng": 42.949795
+      },
+      {
+        "id": "s-bus10-03",
+        "order": 3,
+        "studentNamesLabel": "رین لیث",
+        "riders": [
+          {
+            "label": "رین لیث",
+            "matchedStudentIds": [
+              "DPS-3656436"
+            ],
+            "gradeSectionLabel": "G8A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/7jQqWYkVmBvpYcvy9",
+        "lat": 36.873502,
+        "lng": 42.951628
+      },
+      {
+        "id": "s-bus10-04",
+        "order": 4,
+        "studentNamesLabel": "بیلسان کفان",
+        "riders": [
+          {
+            "label": "بیلسان کفان",
+            "matchedStudentIds": [
+              "DPS-5321566"
+            ],
+            "gradeSectionLabel": "G2C"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/FS7MweqNLx75geSL7",
+        "lat": 36.876287,
+        "lng": 42.951167
+      },
+      {
+        "id": "s-bus10-05",
+        "order": 5,
+        "studentNamesLabel": "میلیا شیرزاد",
+        "riders": [
+          {
+            "label": "میلیا شیرزاد",
+            "matchedStudentIds": [
+              "DPS-5848952"
+            ],
+            "gradeSectionLabel": "G1B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/TmWdgmxy6rKkuQDU6",
+        "lat": 36.882972,
+        "lng": 42.94762
+      },
+      {
+        "id": "s-bus10-06",
+        "order": 6,
+        "studentNamesLabel": "مینا",
+        "riders": [
+          {
+            "label": "مینا",
+            "matchedStudentIds": []
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/7YN3zYVEU5LRhNuJ9",
+        "lat": 36.881388,
+        "lng": 42.944034
+      },
+      {
+        "id": "s-bus10-07",
+        "order": 7,
+        "studentNamesLabel": "بارثینیا",
+        "riders": [
+          {
+            "label": "بارثینیا",
+            "matchedStudentIds": [
+              "DPS-4774751"
+            ],
+            "gradeSectionLabel": "G4A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/JbC4kPmzpPLEiDVD8",
+        "lat": 36.88156,
+        "lng": 42.942116
+      },
+      {
+        "id": "s-bus10-08",
+        "order": 8,
+        "studentNamesLabel": "سایا • شان • مؤمن",
+        "riders": [
+          {
+            "label": "سایا",
+            "matchedStudentIds": [
+              "DPS-623515"
+            ],
+            "gradeSectionLabel": "G9A"
+          },
+          {
+            "label": "شان",
+            "matchedStudentIds": [
+              "DPS-4311937"
+            ],
+            "gradeSectionLabel": "G5B"
+          },
+          {
+            "label": "مؤمن",
+            "matchedStudentIds": [
+              "DPS-2592854"
+            ],
+            "gradeSectionLabel": "G9A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/aDaCXL8J3LFTAwwT9",
+        "lat": 36.884267,
+        "lng": 42.937799
+      },
+      {
+        "id": "s-bus10-09",
+        "order": 9,
+        "studentNamesLabel": "جنة • اناء اومید شاھجان محمد طاھر • اخرت • دوسکی",
+        "riders": [
+          {
+            "label": "جنة",
+            "matchedStudentIds": [
+              "DPS-5429100"
+            ],
+            "gradeSectionLabel": "G2C"
+          },
+          {
+            "label": "اناء اومید شاھجان محمد طاھر",
+            "matchedStudentIds": [
+              "DPS-4919054"
+            ],
+            "gradeSectionLabel": "G2B"
+          },
+          {
+            "label": "اخرت",
+            "matchedStudentIds": [
+              "DPS-5429094"
+            ],
+            "gradeSectionLabel": "G2C"
+          },
+          {
+            "label": "دوسکی",
+            "matchedStudentIds": []
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/ahv2aqUPYb3t8Nk39",
+        "lat": 36.878753,
+        "lng": 42.928467
+      },
+      {
+        "id": "s-bus10-10",
+        "order": 10,
+        "studentNamesLabel": "ادم 7A • تانیا 3B",
+        "riders": [
+          {
+            "label": "ادم 7A",
+            "matchedStudentIds": [
+              "DPS-3664628"
+            ],
+            "gradeSectionLabel": "G7A"
+          },
+          {
+            "label": "تانیا 3B",
+            "matchedStudentIds": [
+              "DPS-5226857"
+            ],
+            "gradeSectionLabel": "G3B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/Q65XVAQJwzoQc8Hx8",
+        "lat": 36.880122,
+        "lng": 42.927401
+      },
+      {
+        "id": "s-bus10-11",
+        "order": 11,
+        "studentNamesLabel": "شان",
+        "riders": [
+          {
+            "label": "شان",
+            "matchedStudentIds": [
+              "DPS-4311937"
+            ],
+            "gradeSectionLabel": "G5B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/ns8WLHDWKeGPEaHw6",
+        "lat": 36.878412,
+        "lng": 42.939508
+      },
+      {
+        "id": "s-bus10-12",
+        "order": 12,
+        "studentNamesLabel": "لارا • نور 4A • ایلین 2C",
+        "riders": [
+          {
+            "label": "لارا",
+            "matchedStudentIds": [
+              "DPS-3654332"
+            ],
+            "gradeSectionLabel": "G7A"
+          },
+          {
+            "label": "نور 4A",
+            "matchedStudentIds": [
+              "DPS-4795967"
+            ],
+            "gradeSectionLabel": "G4A"
+          },
+          {
+            "label": "ایلین 2C",
+            "matchedStudentIds": [
+              "DPS-5598224"
+            ],
+            "gradeSectionLabel": "G2C"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/DZj4eu5SbneYDNpj7",
+        "lat": 36.877784,
+        "lng": 42.946002
+      },
+      {
+        "id": "s-bus10-13",
+        "order": 13,
+        "studentNamesLabel": "حسن بھزاد • اية بھزاد",
+        "riders": [
+          {
+            "label": "حسن بھزاد",
+            "matchedStudentIds": [
+              "DPS-4898369"
+            ],
+            "gradeSectionLabel": "G3B"
+          },
+          {
+            "label": "اية بھزاد",
+            "matchedStudentIds": [
+              "DPS-4377917"
+            ],
+            "gradeSectionLabel": "G5B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/apEyra1rsj4BeWNT9",
+        "lat": 36.866203,
+        "lng": 42.948818
+      },
+      {
+        "id": "s-bus10-14",
+        "order": 14,
+        "studentNamesLabel": "چیچەک گونێش عبدالکریم محمد",
+        "riders": [
+          {
+            "label": "چیچەک گونێش عبدالکریم محمد",
+            "matchedStudentIds": [
+              "DPS-3892472"
+            ],
+            "gradeSectionLabel": "G7A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/ApYGj95RURvPibhg6",
+        "lat": 36.867394,
+        "lng": 42.952602
+      }
+    ]
+  },
+  {
+    "id": "drv-ahmed-salih",
+    "code": "T1",
+    "pin": "123466",
+    "name": "احمد محمد صالح",
+    "nameEn": "Ahmed Muhammad Salih",
+    "routeLabel": "Route T1 — Ahmed Muhammad Salih",
+    "routeLabelArKu": "المسار T1 — احمد محمد صالح",
+    "stops": [
+      {
+        "id": "s-t1-01",
+        "order": 1,
+        "studentNamesLabel": "تورین باور",
+        "riders": [
+          {
+            "label": "تورین باور",
+            "matchedStudentIds": [
+              "DPS-5310761"
+            ],
+            "gradeSectionLabel": "G2B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/u4dS65pfMpN8t4zw5",
+        "lat": 36.8484125,
+        "lng": 43.0174844,
+        "landmarkNote": "Gizo Market (گيزو ماركيت), Duhok"
+      },
+      {
+        "id": "s-t1-02",
+        "order": 2,
+        "studentNamesLabel": "نور دژوار",
+        "riders": [
+          {
+            "label": "نور دژوار",
+            "matchedStudentIds": [
+              "DPS-2372634"
+            ],
+            "gradeSectionLabel": "G8A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/7PAGUm6TeG6ujqFu9",
+        "lat": 36.8465491,
+        "lng": 43.0208686,
+        "landmarkNote": "Near Cantal Group, Barzan Highway, Duhok"
+      },
+      {
+        "id": "s-t1-03",
+        "order": 3,
+        "studentNamesLabel": "کەیف مصطفی",
+        "riders": [
+          {
+            "label": "کەیف مصطفی",
+            "matchedStudentIds": [
+              "DPS-5380477"
+            ],
+            "gradeSectionLabel": "G2C"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/x1A5guX8uNyocvLV6",
+        "lat": 36.8623125,
+        "lng": 43.0684375,
+        "landmarkNote": "Near Baqsam Bakery, Besre, Duhok"
+      },
+      {
+        "id": "s-t1-04",
+        "order": 4,
+        "studentNamesLabel": "جان سلیمان اسماعیل امین",
+        "riders": [
+          {
+            "label": "جان سلیمان اسماعیل امین",
+            "matchedStudentIds": [
+              "DPS-5848959"
+            ],
+            "gradeSectionLabel": "G1A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/jt16TJVRimyAz7du8",
+        "lat": 36.6780875,
+        "lng": 43.3357656,
+        "landmarkNote": "Near Shekhan Education Directorate"
+      },
+      {
+        "id": "s-t1-05",
+        "order": 5,
+        "studentNamesLabel": "ادم بیوار",
+        "riders": [
+          {
+            "label": "ادم بیوار",
+            "matchedStudentIds": [
+              "DPS-5513799"
+            ],
+            "gradeSectionLabel": "G2C"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/cXfDdkXSAQrnPvb2A",
+        "lat": 36.84334,
+        "lng": 43.0856,
+        "landmarkNote": "Near Yasa Bazar, Etit, Duhok"
+      },
+      {
+        "id": "s-t1-06",
+        "order": 6,
+        "studentNamesLabel": "باران بیلال",
+        "riders": [
+          {
+            "label": "باران بیلال",
+            "matchedStudentIds": [
+              "DPS-5659301"
+            ],
+            "gradeSectionLabel": "G2A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/mhbdNupwHkxerENq9",
+        "lat": 36.866906,
+        "lng": 43.061554
+      },
+      {
+        "id": "s-t1-07",
+        "order": 7,
+        "studentNamesLabel": "یاد ادریس",
+        "riders": [
+          {
+            "label": "یاد ادریس",
+            "matchedStudentIds": [
+              "DPS-5358942"
+            ],
+            "gradeSectionLabel": "G2C"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/Qeib4tmGSZ7SEV156",
+        "lat": 36.853938,
+        "lng": 42.845287
+      }
+    ]
+  },
+  {
+    "id": "drv-sarwar-jamal",
+    "code": "T2",
+    "pin": "123467",
+    "name": "سرور جمال حسن",
+    "nameEn": "Sarwar Jamal Hasan",
+    "routeLabel": "Route T2 — Sarwar Jamal Hasan",
+    "routeLabelArKu": "المسار T2 — سرور جمال حسن",
+    "stops": [
+      {
+        "id": "s-t2-01",
+        "order": 1,
+        "studentNamesLabel": "الین طارق",
+        "riders": [
+          {
+            "label": "الین طارق",
+            "matchedStudentIds": [
+              "DPS-5376011"
+            ],
+            "gradeSectionLabel": "G3A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/BCmSk13P5GgiWbbA7",
+        "lat": 36.85689,
+        "lng": 42.996164
+      },
+      {
+        "id": "s-t2-02",
+        "order": 2,
+        "studentNamesLabel": "زانا نزار نادر یونس",
+        "riders": [
+          {
+            "label": "زانا نزار نادر یونس",
+            "matchedStudentIds": [
+              "DPS-4564370"
+            ],
+            "gradeSectionLabel": "G4A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/SPW9TZWsGkPs6egp6",
+        "lat": 36.858446,
+        "lng": 43.004182
+      },
+      {
+        "id": "s-t2-03",
+        "order": 3,
+        "studentNamesLabel": "بارز نێچیرڤان",
+        "riders": [
+          {
+            "label": "بارز نێچیرڤان",
+            "matchedStudentIds": [
+              "DPS-5551178"
+            ],
+            "gradeSectionLabel": "G1C"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/LYRck1a6VFGJCsbAA",
+        "lat": 36.858299,
+        "lng": 43.008275
+      },
+      {
+        "id": "s-t2-04",
+        "order": 4,
+        "studentNamesLabel": "ھاژە ھوار محمد سعید حسن",
+        "riders": [
+          {
+            "label": "ھاژە ھوار محمد سعید حسن",
+            "matchedStudentIds": [
+              "DPS-5501757"
+            ],
+            "gradeSectionLabel": "G1B"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/9ZkyCWPV3EShnQbp7",
+        "lat": 36.858797,
+        "lng": 43.01402
+      },
+      {
+        "id": "s-t2-05",
+        "order": 5,
+        "studentNamesLabel": "احمد حازم",
+        "riders": [
+          {
+            "label": "احمد حازم",
+            "matchedStudentIds": [
+              "DPS-3607737"
+            ],
+            "gradeSectionLabel": "G7A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/dKZkYiUqsgXp9c5A9",
+        "lat": 36.85299,
+        "lng": 43.028562
+      },
+      {
+        "id": "s-t2-06",
+        "order": 6,
+        "studentNamesLabel": "ئالان اسماعیل ابراھیم • محمد اسماعیل",
+        "riders": [
+          {
+            "label": "ئالان اسماعیل ابراھیم",
+            "matchedStudentIds": [
+              "DPS-4922190"
+            ],
+            "gradeSectionLabel": "G7A"
+          },
+          {
+            "label": "محمد اسماعیل",
+            "matchedStudentIds": [
+              "DPS-4930071"
+            ],
+            "gradeSectionLabel": "G8A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/siHJDszzQdo7AKyu5",
+        "lat": 36.851958,
+        "lng": 43.039295
+      }
+    ]
+  },
+  {
+    "id": "drv-behzad",
+    "code": "T3",
+    "pin": "123468",
+    "name": "بھزاد",
+    "nameEn": "Behzad",
+    "routeLabel": "Route T3 — Behzad",
+    "routeLabelArKu": "المسار T3 — بھزاد",
+    "stops": [
+      {
+        "id": "s-t3-01",
+        "order": 1,
+        "studentNamesLabel": "ئاماد محمد • دلژین محمد",
+        "riders": [
+          {
+            "label": "ئاماد محمد",
+            "matchedStudentIds": [
+              "DPS-5438329"
+            ],
+            "gradeSectionLabel": "G3A"
+          },
+          {
+            "label": "دلژین محمد",
+            "matchedStudentIds": [
+              "DPS-5857659",
+              "DPS-5878510"
+            ],
+            "gradeSectionLabel": "G1A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/Rs6ZS1bCh5kXsaUU9",
+        "lat": 36.864333,
+        "lng": 42.931848
+      },
+      {
+        "id": "s-t3-02",
+        "order": 2,
+        "studentNamesLabel": "ایفا گوھدار • علي گوھدار",
+        "riders": [
+          {
+            "label": "ایفا گوھدار",
+            "matchedStudentIds": [
+              "DPS-4634002"
+            ],
+            "gradeSectionLabel": "G4A"
+          },
+          {
+            "label": "علي گوھدار",
+            "matchedStudentIds": [
+              "DPS-4805470"
+            ],
+            "gradeSectionLabel": "G4A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/AZ1eTeAsMgWtxvrR9",
+        "lat": 36.889583,
+        "lng": 42.938491
+      },
+      {
+        "id": "s-t3-03",
+        "order": 3,
+        "studentNamesLabel": "سیھاد عیسی",
+        "riders": [
+          {
+            "label": "سیھاد عیسی",
+            "matchedStudentIds": [
+              "DPS-5435144"
+            ],
+            "gradeSectionLabel": "G2C"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/Ntt2QbcsiuLJjV7p8",
+        "lat": 36.852592,
+        "lng": 42.925288
+      }
+    ]
+  },
+  {
+    "id": "drv-farouk-shamsuddin",
+    "code": "T4",
+    "pin": "123469",
+    "name": "فاروق شمس الدين محمد",
+    "nameEn": "Farouk Shamsuddin Muhammad",
+    "routeLabel": "Route T4 — Farouk Shamsuddin Muhammad",
+    "routeLabelArKu": "المسار T4 — فاروق شمس الدين محمد",
+    "stops": [
+      {
+        "id": "s-t4-01",
+        "order": 1,
+        "studentNamesLabel": "ادهم اکرم سالم",
+        "riders": [
+          {
+            "label": "ادهم اکرم سالم",
+            "matchedStudentIds": [
+              "DPS-5643030"
+            ],
+            "gradeSectionLabel": "G2A"
+          }
+        ],
+        "googleMapsUrl": "https://maps.app.goo.gl/1jNpw3TFtrSZipoZ6",
+        "lat": 36.8573168,
+        "lng": 42.7881616,
+        "landmarkNote": "Near Sayyidzar Primary School, Sumel"
       }
     ]
   }
@@ -2340,18 +3224,24 @@ export function buildEffectiveBusDriverRoutes(
     const effectiveTarget =
       targetDriverId === 'DEFAULT' ? defMatch?.driver.id || NO_BUS_ASSIGNMENT : targetDriverId;
 
-    if (defMatch && effectiveTarget !== defMatch.driver.id) {
-      let idSet = movedAwayFromStopByStopId.get(defMatch.stop.id);
-      if (!idSet) {
-        idSet = new Set<string>();
-        movedAwayFromStopByStopId.set(defMatch.stop.id, idSet);
-      }
-      idSet.add(studentId);
+    for (const dRoute of BUS_DRIVER_ROUTES) {
+      if (dRoute.id === effectiveTarget) continue;
+      for (const dStop of dRoute.stops) {
+        const hasMatch = dStop.riders.some((r) => r.matchedStudentIds.includes(studentId));
+        if (hasMatch) {
+          let idSet = movedAwayFromStopByStopId.get(dStop.id);
+          if (!idSet) {
+            idSet = new Set<string>();
+            movedAwayFromStopByStopId.set(dStop.id, idSet);
+          }
+          idSet.add(studentId);
 
-      if (student) {
-        const list = movedAwayNameMatchByStopId.get(defMatch.stop.id) || [];
-        list.push(student);
-        movedAwayNameMatchByStopId.set(defMatch.stop.id, list);
+          if (student) {
+            const list = movedAwayNameMatchByStopId.get(dStop.id) || [];
+            list.push(student);
+            movedAwayNameMatchByStopId.set(dStop.id, list);
+          }
+        }
       }
     }
 

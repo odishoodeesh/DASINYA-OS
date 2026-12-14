@@ -1631,7 +1631,7 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
           ? liveBuses[selectedDriver.id]?.lat !== null &&
             typeof liveBuses[selectedDriver.id]?.lat === 'number'
             ? liveBuses[selectedDriver.id]
-            : selectedDriver.id === 'drv-mohammed-abdulfatah'
+            : selectedDriver.id === 'drv-sardar-omar'
             ? bus1Live || liveBuses[selectedDriver.id]
             : liveBuses[selectedDriver.id]
           : null;

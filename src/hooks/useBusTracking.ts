@@ -302,7 +302,7 @@ export function useBusTracking() {
       }
     ) => {
       // Mirror Bus 1 updates into Supabase `bus_locations` (throttled every 3.5s)
-      if (driverId === 'drv-mohammed-abdulfatah' || driverId === BUS_1_ID) {
+      if (driverId === 'drv-sardar-omar' || driverId === BUS_1_ID) {
         const now = Date.now();
         if (now - lastSupabaseUpsertRef.current >= 3500) {
           lastSupabaseUpsertRef.current = now;
