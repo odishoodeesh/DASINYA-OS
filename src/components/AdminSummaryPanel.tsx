@@ -57,6 +57,8 @@ import { LiveBusState } from '../hooks/useBusTracking';
 import { LiveBusMap } from './LiveBusMap';
 import { BusControlPanel } from './BusControlPanel';
 import { ExamsScheduleView } from './ExamsScheduleView';
+import { ExamSystemWorkspace } from './ExamSystemWorkspace';
+import { ExamTable, isExamTableHiddenFromPortals } from '../data/examSystem';
 import { BehaviourReportCard } from './BehaviourReportCard';
 import { AttendanceReportView } from './AttendanceReportView';
 import { AdminReportCardsView } from './AdminReportCardsView';
@@ -121,6 +123,9 @@ interface AdminSummaryPanelProps {
   onSelectModalStudent: (student: StudentRecord) => void;
   onUpdateStudentClass: (studentId: string, newGrade: string, newSection: string) => void;
   examRows: ExamScheduleRow[];
+  examTables: ExamTable[];
+  onSaveExamTables: (tables: ExamTable[]) => void;
+  onResetExamSystem: () => void;
   onUpdateExamCell: (rowId: string, grade: ExamGradeKey, value: string) => void;
   onUpdateExamDate: (rowId: string, newDate: string) => void;
   onResetExamSchedule: () => void;
@@ -222,6 +227,9 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
   onSelectModalStudent,
   onUpdateStudentClass,
   examRows,
+  examTables,
+  onSaveExamTables,
+  onResetExamSystem,
   onUpdateExamCell,
   onUpdateExamDate,
   onResetExamSchedule,
@@ -1788,9 +1796,15 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
       )}
 
       {/* ======================================================== */}
-      {/* ADMIN TAB 6: EXAMS SCHEDULE & COMPLETED EXAM ARCHIVE     */}
+      {/* ADMIN TAB 6: VISUAL EXAM SYSTEM & COMPLETED EXAM ARCHIVE */}
       {/* ======================================================== */}
       {adminTab === 'exams' && (() => {
+        const archivedSystemTables = examTables.filter((t) =>
+          isExamTableHiddenFromPortals(t, examVisibilityMode)
+        );
+        const activeSystemTables = examTables.filter(
+          (t) => !isExamTableHiddenFromPortals(t, examVisibilityMode)
+        );
         const bounds = getExamDateBounds(examRows);
         return (
           <div className="space-y-6">
@@ -1815,8 +1829,8 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base sm:text-lg font-black text-[#1A1D4E]">
                         {examsHiddenFromPortals
-                          ? 'Exams Completed — Hidden from Parents & Teachers'
-                          : 'Exams Active — Visible to Parents & Teachers'}
+                          ? 'All Exams Archived — Hidden from Parents, Students & Teachers'
+                          : `${activeSystemTables.length} Active Exam Table(s) Published • ${archivedSystemTables.length} Archived in Admin`}
                       </h3>
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
@@ -1829,9 +1843,7 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                       </span>
                     </div>
                     <p className="text-xs text-[#6B70A6] mt-1">
-                      {examsHiddenFromPortals
-                        ? `Current schedule (${bounds.startDate || '—'} to ${bounds.endDate || '—'}) is completed/archived, so it is hidden in Parent, Student, and Teacher portals and preserved below in Admin Archive.`
-                        : `Schedule (${bounds.startDate || '—'} to ${bounds.endDate || '—'}) is visible to Parents, Students, and Teachers until the final exam date finishes.`}
+                      Completed exam tables automatically hide from Teachers, Parents &amp; Students and remain archived in Admin ({bounds.startDate || '—'} → {bounds.endDate || '—'}).
                     </p>
                   </div>
                 </div>
@@ -1841,8 +1853,8 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                     {(
                       [
                         { key: 'auto', label: 'Auto (Hide When Done)' },
-                        { key: 'archived', label: 'Archive / Hide' },
-                        { key: 'active', label: 'Show to Portals' },
+                        { key: 'archived', label: 'Hide All' },
+                        { key: 'active', label: 'Show All' },
                       ] as Array<{ key: ExamScheduleVisibilityMode; label: string }>
                     ).map((opt) => (
                       <button
@@ -1863,37 +1875,97 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                   <button
                     type="button"
                     onClick={onArchiveCurrentExams}
-                    className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <Archive className="w-3.5 h-3.5" />
-                    <span>Archive Current Snapshot</span>
+                    <span>Snapshot Archive</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onResetExamSystem}
+                    className="px-3 py-2 rounded-xl bg-[#F5F6FF] hover:bg-[#E1E9FF] text-[#1A1D4E] border border-[#D8E1FF] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    title="Reset Exam System to default official schedules"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Official</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Admin Exam Archive Vault */}
+            {/* Primary Visual Academic Year Exam System (Admin Edit + Bulk + AI Import) */}
+            <ExamSystemWorkspace
+              tables={examTables}
+              isAdmin={true}
+              language={language}
+              isRtl={isRtl}
+              schoolLogoUrl={schoolLogoUrl}
+              examVisibilityMode={examVisibilityMode}
+              viewerRole="admin"
+              onSaveTables={onSaveExamTables}
+            />
+
+            {/* Admin Archived Exam Tables & Legacy Snapshots Vault */}
             <div className="bg-white border border-[#E1E9FF] rounded-3xl p-5 sm:p-6 shadow-[0_6px_20px_rgba(0,135,165,0.05)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E1E9FF]">
                 <div className="flex items-center gap-2.5">
                   <Archive className="w-5 h-5 text-amber-600" />
                   <div>
                     <h4 className="text-sm sm:text-base font-black text-[#1A1D4E]">
-                      Archived Exam Schedules ({archivedExams.length})
+                      Archived Exam Tables &amp; Snapshots ({archivedSystemTables.length + archivedExams.length})
                     </h4>
                     <p className="text-[11px] text-[#6B70A6]">
-                      Completed exam timetables stored strictly in the Admin Panel (hidden from Parents &amp; Teachers).
+                      Completed exam timetables hidden from Parents, Students &amp; Teachers and preserved strictly in Admin.
                     </p>
                   </div>
                 </div>
               </div>
 
-              {archivedExams.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#6B70A6] bg-[#F8FAFF] border border-[#E1E9FF] rounded-2xl">
-                  No exam schedules have been archived yet. Completed schedules are archived here automatically after their final exam date passes.
+              {archivedSystemTables.length > 0 && (
+                <div className="space-y-2.5">
+                  {archivedSystemTables.map((tbl) => (
+                    <div
+                      key={tbl.id}
+                      className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs sm:text-sm font-black text-[#1A1D4E]">
+                            {tbl.title}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold border border-amber-200">
+                            {tbl.status === 'archived' ? 'Archived by Admin' : 'Auto-Archived (Completed)'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-white text-[#0087A5] text-[10px] font-mono font-bold border border-[#C8E5EC]">
+                            {tbl.entries.length} Entries • /{tbl.defaultOutOf}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#6B70A6] font-mono mt-0.5">
+                          {tbl.monthKey} • {tbl.semesterCourseLabel} • {tbl.startDate} → {tbl.endDate}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSaveExamTables(
+                            examTables.map((x) =>
+                              x.id === tbl.id ? { ...x, status: 'active' } : x
+                            )
+                          )
+                        }
+                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#EEF0FF] border border-[#D8E1FF] text-[#1A1D4E] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Restore to Portals</span>
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              ) : (
-                <div className="space-y-3">
+              )}
+
+              {archivedExams.length > 0 && (
+                <div className="space-y-3 pt-2">
                   {archivedExams.map((entry) => {
                     const isExpanded = expandedArchiveId === entry.id;
                     return (
@@ -1970,28 +2042,32 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                   })}
                 </div>
               )}
+
+              {archivedSystemTables.length === 0 && archivedExams.length === 0 && (
+                <div className="p-6 text-center text-xs text-[#6B70A6] bg-[#F8FAFF] border border-[#E1E9FF] rounded-2xl">
+                  No exam tables are currently archived. Completed schedules move here automatically after their end date passes.
+                </div>
+              )}
             </div>
 
-            {/* Active / Upcoming Schedule Editor */}
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                <h4 className="text-sm font-black text-[#1A1D4E]">
-                  {examsHiddenFromPortals
-                    ? 'Current Schedule Record (Hidden from Parents & Teachers — Edit Dates to Publish Next Exam)'
-                    : 'Active Exam Schedule Editor'}
-                </h4>
+            {/* Legacy Official Matrix Editor kept accessible as secondary tool if needed */}
+            <details className="bg-white border border-[#E1E9FF] rounded-3xl p-4 sm:p-5">
+              <summary className="text-xs font-black text-[#454A87] cursor-pointer select-none">
+                Legacy Quick Matrix Editor ({examRows.length} Days Export View)
+              </summary>
+              <div className="pt-4">
+                <ExamsScheduleView
+                  language={language}
+                  isRtl={isRtl}
+                  schoolLogoUrl={schoolLogoUrl}
+                  rows={examRows}
+                  isAdmin={true}
+                  onUpdateCell={onUpdateExamCell}
+                  onUpdateDate={onUpdateExamDate}
+                  onResetSchedule={onResetExamSchedule}
+                />
               </div>
-              <ExamsScheduleView
-                language={language}
-                isRtl={isRtl}
-                schoolLogoUrl={schoolLogoUrl}
-                rows={examRows}
-                isAdmin={true}
-                onUpdateCell={onUpdateExamCell}
-                onUpdateDate={onUpdateExamDate}
-                onResetSchedule={onResetExamSchedule}
-              />
-            </div>
+            </details>
           </div>
         );
       })()}

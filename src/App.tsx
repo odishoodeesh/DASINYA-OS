@@ -139,6 +139,17 @@ import { DriverPortal } from './components/DriverPortal';
 import { DriverRouteTrackerPage } from './components/DriverRouteTrackerPage';
 import { LiveBusMap } from './components/LiveBusMap';
 import { ExamsScheduleView } from './components/ExamsScheduleView';
+import { ExamSystemWorkspace } from './components/ExamSystemWorkspace';
+import {
+  ExamTable,
+  buildSeededExamTables,
+  examTablesToFlatScheduleRows,
+  fetchExamTablesFromServer,
+  isExamTableHiddenFromPortals,
+  loadStoredExamTables,
+  saveStoredExamTables,
+  syncExamTablesToServer,
+} from './data/examSystem';
 import { FoodMenuView } from './components/FoodMenuView';
 import { BehaviourReportCard } from './components/BehaviourReportCard';
 import { AttendanceReportView } from './components/AttendanceReportView';
@@ -439,6 +450,22 @@ export default function App() {
     });
   };
 
+  // Academic Year Visual Exam System Tables (Admin edit/bulk/AI; View-only for Teachers/Parents/Students)
+  const [examTables, setExamTables] = useState<ExamTable[]>(() => loadStoredExamTables());
+
+  useEffect(() => {
+    let active = true;
+    fetchExamTablesFromServer().then((serverTables) => {
+      if (active && serverTables && serverTables.length > 0) {
+        setExamTables(serverTables);
+        saveStoredExamTables(serverTables);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Official Exams Schedule (with optional Admin edits, auto-hide & Admin Archive)
   const [examRows, setExamRows] = useState<ExamScheduleRow[]>(() => {
     try {
@@ -457,10 +484,28 @@ export default function App() {
     loadStoredExamArchive(examRows)
   );
 
-  const examsHiddenFromPortals = useMemo(
-    () => isExamsHiddenFromPortals(examRows, examVisibilityMode),
-    [examRows, examVisibilityMode]
-  );
+  const examsHiddenFromPortals = useMemo(() => {
+    if (examTables.length === 0) return true;
+    return !examTables.some((tbl) => !isExamTableHiddenFromPortals(tbl, examVisibilityMode));
+  }, [examTables, examVisibilityMode]);
+
+  const handleSaveExamTables = (nextTables: ExamTable[]) => {
+    setExamTables(nextTables);
+    saveStoredExamTables(nextTables);
+    syncExamTablesToServer(nextTables).catch(() => {});
+    const flattened = examTablesToFlatScheduleRows(nextTables);
+    if (flattened.length > 0) {
+      setExamRows(flattened);
+      try {
+        localStorage.setItem(EXAM_SCHEDULE_STORAGE_KEY, JSON.stringify(flattened));
+      } catch {}
+    }
+  };
+
+  const handleResetExamSystem = () => {
+    const seeded = buildSeededExamTables();
+    handleSaveExamTables(seeded);
+  };
 
   useEffect(() => {
     if (areAllExamsCompleted(examRows) && examRows.length > 0) {
@@ -2478,14 +2523,14 @@ export default function App() {
                     </div>
                     <div>
                       <h4 className="text-base sm:text-lg font-bold text-[#1A1D4E] group-hover:text-[#0087A5] transition-colors mb-1">
-                        {language === 'ku' ? 'خشتەیێ ئەزموونان' : language === 'ar' ? 'جدول الامتحانات' : 'EXAMS SCHEDULE'}
+                        {language === 'ku' ? 'سیستەمێ ئەزموونان' : language === 'ar' ? 'نظام وجداول الامتحانات' : 'EXAM SYSTEM'}
                       </h4>
                       <p className="text-xs text-[#6B70A6] line-clamp-2">
                         {language === 'ku'
-                          ? 'خشتەیێ ئەزموونێن دووەم (٢٠٪-٢٥٪) یێن وەرزێ ئێکێ بۆ هەمی پۆلان'
+                          ? 'هەیڤێن سالا خوێندنێ، کۆرس و وەرز، بابەت، مامۆستا و نمرێن ئەزموونان'
                           : language === 'ar'
-                          ? 'جدول الامتحان الثاني (٢٠٪-٢٥٪) للفصل الدراسي الأول لجميع الصفوف'
-                          : 'Second (20%-25%) Exam of Semester One schedule starting 18/11/2026'}
+                          ? 'الأشهر الدراسية، الفصول، المواد، المعلمون والدرجات القصوى للامتحانات'
+                          : 'Academic year months, semesters, dates, subjects, teachers & out-of grades'}
                       </p>
                     </div>
                   </button>
@@ -3793,18 +3838,20 @@ export default function App() {
                 );
               })()}
               {/* ---------------------------------------------------- */}
-              {/* SECTION 8: EXAMS SCHEDULE (Hidden once completed)    */}
+              {/* SECTION 8: VISUAL EXAM SYSTEM (View-Only for Parent/Student) */}
               {/* ---------------------------------------------------- */}
               {activePortalTab === 'exams_schedule' && !examsHiddenFromPortals && (
-                <ExamsScheduleView
+                <ExamSystemWorkspace
+                  tables={examTables}
+                  isAdmin={false}
                   language={language}
                   isRtl={isRtl}
                   schoolLogoUrl={SCHOOL_LOGO_URL}
+                  examVisibilityMode={examVisibilityMode}
+                  viewerRole="student"
                   studentName={currentStudent.name}
-                  highlightGrade={currentStudent.grade}
-                  rows={examRows}
-                  onDownloadPdf={handleDownloadPdf}
-                  isGeneratingPdf={isGeneratingPdf}
+                  lockedGrade={currentStudent.grade}
+                  lockedSection={currentStudent.section}
                 />
               )}
 
@@ -4771,16 +4818,17 @@ export default function App() {
               }}
             />
           )}
-          {/* MODE D: ACTIVE EXAMS SCHEDULE (Automatically hidden from Teachers once completed) */}
+          {/* MODE D: VISUAL EXAM SYSTEM (View-Only for Teachers, Hidden when Completed) */}
           {!examsHiddenFromPortals && activeView === 'exams' && (
-            <ExamsScheduleView
+            <ExamSystemWorkspace
+              tables={examTables}
+              isAdmin={false}
               language={language}
               isRtl={isRtl}
               schoolLogoUrl={SCHOOL_LOGO_URL}
-              highlightGrade={scopedGrade}
-              rows={examRows}
-              onDownloadPdf={handleDownloadPdf}
-              isGeneratingPdf={isGeneratingPdf}
+              examVisibilityMode={examVisibilityMode}
+              viewerRole="teacher"
+              teacherAllowedGrades={Array.from(new Set(teacherAssignments.map((a) => a.grade)))}
             />
           )}
         </main>
@@ -4970,6 +5018,9 @@ export default function App() {
           onSelectModalStudent={(s) => setModalStudent(s)}
           onUpdateStudentClass={handleUpdateStudentClass}
           examRows={examRows}
+          examTables={examTables}
+          onSaveExamTables={handleSaveExamTables}
+          onResetExamSystem={handleResetExamSystem}
           onUpdateExamCell={handleUpdateExamCell}
           onUpdateExamDate={handleUpdateExamDate}
           onResetExamSchedule={handleResetExamSchedule}
