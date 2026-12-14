@@ -132,6 +132,189 @@ function saveExamSystemToDisk(tables: unknown[]) {
 
 let persistedExamTables: unknown[] | null = loadExamSystemFromDisk();
 
+// Persistent HR Applications & CV Uploads
+const HR_APPLICATIONS_FILE = path.join(BUS_ASSIGNMENTS_DIR, 'hr-applications.json');
+const HR_CVS_DIR = path.resolve(BUS_ASSIGNMENTS_DIR, 'hr-cvs');
+
+interface ServerHrApplication {
+  id: string;
+  submittedAt: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  city: string;
+  positionType: string;
+  subjectSpecialty: string;
+  gradeCyclePreference: string;
+  yearsExperience: number;
+  qualification: string;
+  languages: string[];
+  availability: string;
+  expectedSalary?: string;
+  coverSummary: string;
+  cvFileName?: string;
+  cvStoredName?: string;
+  cvMimeType?: string;
+  cvSizeKb?: number;
+  hasCvFile: boolean;
+  matchScore: number;
+  filterFlags: string[];
+  aiSummary?: string;
+  status: string;
+  adminNotes?: string;
+}
+
+function loadHrApplicationsFromDisk(): ServerHrApplication[] {
+  try {
+    if (fs.existsSync(HR_APPLICATIONS_FILE)) {
+      const raw = fs.readFileSync(HR_APPLICATIONS_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+function saveHrApplicationsToDisk(apps: ServerHrApplication[]) {
+  try {
+    fs.mkdirSync(BUS_ASSIGNMENTS_DIR, { recursive: true });
+    fs.writeFileSync(HR_APPLICATIONS_FILE, JSON.stringify(apps, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Could not persist hr-applications.json:', err);
+  }
+}
+
+function resolveSafeCvPath(storedFileName: string): string | null {
+  const base = path.basename(storedFileName).replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (!base) return null;
+  const resolved = path.resolve(HR_CVS_DIR, base);
+  if (!resolved.startsWith(HR_CVS_DIR + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
+
+function computeServerHrScore(app: {
+  positionType: string;
+  yearsExperience: number;
+  qualification: string;
+  languages: string[];
+  hasCvFile: boolean;
+  coverSummary: string;
+}): { matchScore: number; filterFlags: string[] } {
+  let score = 20;
+  const flags: string[] = [];
+  if (app.hasCvFile) {
+    score += 20;
+    flags.push('CV Uploaded');
+  } else {
+    flags.push('No CV Attached');
+  }
+  const qMap: Record<string, number> = {
+    'High School': 1,
+    Diploma: 2,
+    "Bachelor's Degree": 3,
+    "Master's Degree": 4,
+    PhD: 5,
+  };
+  const qRank = qMap[app.qualification] || 1;
+  if (app.positionType === 'Teacher' || app.positionType === 'School Counselor / Mentor') {
+    if (qRank >= 4) {
+      score += 22;
+      flags.push('Advanced Degree');
+    } else if (qRank === 3) {
+      score += 18;
+      flags.push("Bachelor's Verified");
+    } else {
+      score += 6;
+      flags.push('Below Degree Target');
+    }
+  } else {
+    score += Math.min(20, qRank * 5);
+  }
+
+  const exp = Math.max(0, Number(app.yearsExperience) || 0);
+  if (exp >= 5) {
+    score += 20;
+    flags.push('5+ Yrs Exp');
+  } else if (exp >= 2) {
+    score += 14;
+    flags.push('2+ Yrs Exp');
+  } else if (exp >= 1) {
+    score += 8;
+    flags.push('1+ Yr Exp');
+  } else {
+    score += 3;
+    flags.push('Entry Level');
+  }
+
+  const langs = (app.languages || []).map((l) => l.toLowerCase());
+  if (langs.includes('english') && (langs.includes('kurdish') || langs.includes('arabic'))) {
+    score += 12;
+    flags.push('Bilingual / English');
+  } else if (langs.length >= 1) {
+    score += 6;
+  }
+  if ((app.coverSummary || '').trim().length >= 30) score += 6;
+  return { matchScore: Math.min(100, Math.max(10, score)), filterFlags: flags };
+}
+
+let hrApplications: ServerHrApplication[] = loadHrApplicationsFromDisk();
+
+// Persistent Published Class Timetables
+const CLASS_TIMETABLES_FILE = path.join(BUS_ASSIGNMENTS_DIR, 'published-timetables.json');
+
+function loadPublishedTimetablesFromDisk(): Record<string, unknown> | null {
+  try {
+    if (fs.existsSync(CLASS_TIMETABLES_FILE)) {
+      const raw = fs.readFileSync(CLASS_TIMETABLES_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function savePublishedTimetablesToDisk(timetables: Record<string, unknown> | null) {
+  try {
+    if (!timetables) {
+      if (fs.existsSync(CLASS_TIMETABLES_FILE)) fs.unlinkSync(CLASS_TIMETABLES_FILE);
+      return;
+    }
+    fs.mkdirSync(BUS_ASSIGNMENTS_DIR, { recursive: true });
+    fs.writeFileSync(CLASS_TIMETABLES_FILE, JSON.stringify(timetables, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Could not persist published-timetables.json:', err);
+  }
+}
+
+let persistedTimetables: Record<string, unknown> | null = loadPublishedTimetablesFromDisk();
+
+// Persistent School Committees (لجنة)
+const COMMITTEES_FILE = path.join(BUS_ASSIGNMENTS_DIR, 'school-committees.json');
+
+function loadCommitteesFromDisk(): unknown[] | null {
+  try {
+    if (fs.existsSync(COMMITTEES_FILE)) {
+      const raw = fs.readFileSync(COMMITTEES_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function saveCommitteesToDisk(committees: unknown[]) {
+  try {
+    fs.mkdirSync(BUS_ASSIGNMENTS_DIR, { recursive: true });
+    fs.writeFileSync(COMMITTEES_FILE, JSON.stringify(committees, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Could not persist school-committees.json:', err);
+  }
+}
+
+let persistedCommittees: unknown[] | null = loadCommitteesFromDisk();
+
 function getOrCreateBus(driverId: string): LiveBusState {
   const existing = fleetState.get(driverId);
   if (existing) return existing;
@@ -197,6 +380,328 @@ async function startServer() {
     persistedExamTables = body.tables;
     saveExamSystemToDisk(body.tables);
     return res.json({ ok: true, tables: persistedExamTables });
+  });
+
+  // =========================================================================
+  // PUBLISHED CLASS TIMETABLES & SCHOOL COMMITTEES (لجنة) APIs
+  // =========================================================================
+
+  app.get('/api/class-timetables', (_req, res) => {
+    res.json({ ok: true, timetables: persistedTimetables });
+  });
+
+  app.put('/api/class-timetables', (req, res) => {
+    const body = req.body as { timetables?: Record<string, unknown> | null } | undefined;
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({ ok: false, error: 'Invalid timetable payload' });
+    }
+    persistedTimetables =
+      body.timetables && typeof body.timetables === 'object' && !Array.isArray(body.timetables)
+        ? body.timetables
+        : null;
+    savePublishedTimetablesToDisk(persistedTimetables);
+    return res.json({ ok: true, timetables: persistedTimetables });
+  });
+
+  app.get('/api/committees', (_req, res) => {
+    res.json({ ok: true, committees: persistedCommittees });
+  });
+
+  app.put('/api/committees', (req, res) => {
+    const body = req.body as { committees?: unknown[] } | undefined;
+    if (!body || !Array.isArray(body.committees)) {
+      return res.status(400).json({ ok: false, error: 'committees array is required' });
+    }
+    persistedCommittees = body.committees;
+    saveCommitteesToDisk(body.committees);
+    return res.json({ ok: true, committees: persistedCommittees });
+  });
+
+  // =========================================================================
+  // HR & RECRUITMENT (ONLINE TEACHER/STAFF APPLICATIONS + CV STORAGE)
+  // =========================================================================
+
+  app.get('/api/hr-applications', (_req, res) => {
+    const sanitized = hrApplications.map(({ cvStoredName: _hidden, ...rest }) => rest);
+    res.json({ ok: true, applications: sanitized });
+  });
+
+  app.post('/api/hr-applications', (req, res) => {
+    const body = req.body as Record<string, unknown> | undefined;
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({ ok: false, error: 'Invalid application payload.' });
+    }
+
+    const fullName = String(body.fullName || '').trim().slice(0, 120);
+    const email = String(body.email || '').trim().slice(0, 140);
+    const phone = String(body.phone || '').trim().slice(0, 40);
+    if (!fullName || !email || !phone) {
+      return res
+        .status(400)
+        .json({ ok: false, error: 'Full Name, Email, and Phone are required.' });
+    }
+
+    const id = `HR-${Date.now().toString(36).toUpperCase()}-${Math.random()
+      .toString(36)
+      .slice(2, 5)
+      .toUpperCase()}`;
+
+    let cvStoredName: string | undefined;
+    let cvFileName: string | undefined;
+    let cvMimeType: string | undefined;
+    let cvSizeKb: number | undefined;
+    let hasCvFile = false;
+
+    const rawBase64 = typeof body.cvBase64 === 'string' ? body.cvBase64.trim() : '';
+    const rawFileName = typeof body.cvFileName === 'string' ? body.cvFileName.trim() : '';
+
+    if (rawBase64 && rawFileName) {
+      const buf = Buffer.from(rawBase64, 'base64');
+      if (buf.length > 10 * 1024 * 1024) {
+        return res
+          .status(400)
+          .json({ ok: false, error: 'Uploaded CV exceeds the 10 MB size limit.' });
+      }
+      const cleanName = path.basename(rawFileName).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const storedName = `${id}_${cleanName}`;
+      const safePath = resolveSafeCvPath(storedName);
+      if (!safePath) {
+        return res.status(400).json({ ok: false, error: 'Invalid CV filename.' });
+      }
+      fs.mkdirSync(HR_CVS_DIR, { recursive: true });
+      fs.writeFileSync(safePath, buf);
+      cvStoredName = storedName;
+      cvFileName = cleanName;
+      cvMimeType = String(body.cvMimeType || 'application/octet-stream').slice(0, 100);
+      cvSizeKb = Math.max(1, Math.round(buf.length / 1024));
+      hasCvFile = true;
+    }
+
+    const positionType = String(body.positionType || 'Teacher').slice(0, 60);
+    const subjectSpecialty = String(body.subjectSpecialty || 'General / Any').slice(0, 60);
+    const gradeCyclePreference = String(body.gradeCyclePreference || 'All Grades (1-9)').slice(0, 40);
+    const yearsExperience = Math.max(0, Math.min(50, Number(body.yearsExperience) || 0));
+    const qualification = String(body.qualification || "Bachelor's Degree").slice(0, 40);
+    const languages = Array.isArray(body.languages)
+      ? body.languages.map((l) => String(l).trim().slice(0, 30)).filter(Boolean)
+      : ['Kurdish'];
+    const availability = String(body.availability || 'Immediate').slice(0, 40);
+    const expectedSalary = String(body.expectedSalary || '').trim().slice(0, 60);
+    const coverSummary = String(body.coverSummary || '').trim().slice(0, 2000);
+    const city = String(body.city || 'Duhok').trim().slice(0, 60);
+
+    const scoring = computeServerHrScore({
+      positionType,
+      yearsExperience,
+      qualification,
+      languages,
+      hasCvFile,
+      coverSummary,
+    });
+
+    const record: ServerHrApplication = {
+      id,
+      submittedAt: new Date().toISOString(),
+      fullName,
+      email,
+      phone,
+      city,
+      positionType,
+      subjectSpecialty,
+      gradeCyclePreference,
+      yearsExperience,
+      qualification,
+      languages,
+      availability,
+      expectedSalary: expectedSalary || undefined,
+      coverSummary,
+      cvFileName,
+      cvStoredName,
+      cvMimeType,
+      cvSizeKb,
+      hasCvFile,
+      matchScore: scoring.matchScore,
+      filterFlags: scoring.filterFlags,
+      status: 'new',
+    };
+
+    hrApplications = [record, ...hrApplications];
+    saveHrApplicationsToDisk(hrApplications);
+
+    const { cvStoredName: _hidden, ...publicRecord } = record;
+    return res.status(201).json({ ok: true, application: publicRecord });
+  });
+
+  app.get('/api/hr-applications/:id/cv', (req, res) => {
+    const appId = String(req.params.id || '').trim();
+    const found = hrApplications.find((a) => a.id === appId);
+    if (!found || !found.cvStoredName) {
+      return res.status(404).json({ ok: false, error: 'CV file not found.' });
+    }
+    const safePath = resolveSafeCvPath(found.cvStoredName);
+    if (!safePath || !fs.existsSync(safePath)) {
+      return res.status(404).json({ ok: false, error: 'CV file missing from storage.' });
+    }
+    const downloadName = path
+      .basename(found.cvFileName || 'candidate_cv')
+      .replace(/[^a-zA-Z0-9._-]/g, '_');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+    return res.sendFile(safePath);
+  });
+
+  app.patch('/api/hr-applications/:id', (req, res) => {
+    const appId = String(req.params.id || '').trim();
+    const idx = hrApplications.findIndex((a) => a.id === appId);
+    if (idx < 0) {
+      return res.status(404).json({ ok: false, error: 'Application not found.' });
+    }
+    const body = (req.body || {}) as Partial<ServerHrApplication>;
+    const allowedStatuses = new Set(['new', 'shortlisted', 'interview', 'hired', 'rejected']);
+    const existing = hrApplications[idx];
+    const updated: ServerHrApplication = {
+      ...existing,
+      status:
+        typeof body.status === 'string' && allowedStatuses.has(body.status)
+          ? body.status
+          : existing.status,
+      adminNotes:
+        typeof body.adminNotes === 'string'
+          ? body.adminNotes.slice(0, 1500)
+          : existing.adminNotes,
+      aiSummary:
+        typeof body.aiSummary === 'string'
+          ? body.aiSummary.slice(0, 2000)
+          : existing.aiSummary,
+      matchScore:
+        typeof body.matchScore === 'number'
+          ? Math.max(0, Math.min(100, Math.round(body.matchScore)))
+          : existing.matchScore,
+      filterFlags: Array.isArray(body.filterFlags)
+        ? body.filterFlags.map((x) => String(x).slice(0, 40)).slice(0, 10)
+        : existing.filterFlags,
+    };
+    hrApplications[idx] = updated;
+    saveHrApplicationsToDisk(hrApplications);
+    const { cvStoredName: _hidden, ...publicRecord } = updated;
+    return res.json({ ok: true, application: publicRecord });
+  });
+
+  app.delete('/api/hr-applications/:id', (req, res) => {
+    const appId = String(req.params.id || '').trim();
+    const found = hrApplications.find((a) => a.id === appId);
+    if (!found) {
+      return res.status(404).json({ ok: false, error: 'Application not found.' });
+    }
+    if (found.cvStoredName) {
+      const safePath = resolveSafeCvPath(found.cvStoredName);
+      if (safePath && fs.existsSync(safePath)) {
+        try {
+          fs.unlinkSync(safePath);
+        } catch {}
+      }
+    }
+    hrApplications = hrApplications.filter((a) => a.id !== appId);
+    saveHrApplicationsToDisk(hrApplications);
+    return res.json({ ok: true });
+  });
+
+  app.post('/api/hr-applications/:id/ai-screen', async (req, res) => {
+    const apiKey = process.env.GEMINI_API_KEY;
+    const appId = String(req.params.id || '').trim();
+    const idx = hrApplications.findIndex((a) => a.id === appId);
+    if (idx < 0) {
+      return res.status(404).json({ ok: false, error: 'Application not found.' });
+    }
+    const candidate = hrApplications[idx];
+    if (!apiKey) {
+      return res.status(500).json({
+        ok: false,
+        error: 'GEMINI_API_KEY is not configured on the server. Set it in Settings > Secrets for AI CV screening.',
+      });
+    }
+    if (!candidate.cvStoredName) {
+      return res.status(400).json({ ok: false, error: 'Candidate has no uploaded CV file.' });
+    }
+    const safePath = resolveSafeCvPath(candidate.cvStoredName);
+    if (!safePath || !fs.existsSync(safePath)) {
+      return res.status(404).json({ ok: false, error: 'CV file not found in storage.' });
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      const mime = (candidate.cvMimeType || '').toLowerCase();
+      const lower = (candidate.cvFileName || '').toLowerCase();
+      const fileBuf = fs.readFileSync(safePath);
+      const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
+
+      if (mime === 'application/pdf' || lower.endsWith('.pdf') || mime.startsWith('image/')) {
+        parts.push({
+          inlineData: {
+            mimeType: lower.endsWith('.pdf') ? 'application/pdf' : mime || 'image/jpeg',
+            data: fileBuf.toString('base64'),
+          },
+        });
+      } else {
+        parts.push({
+          text: `CV Text Content:\n${fileBuf.toString('utf8').slice(0, 12000)}`,
+        });
+      }
+
+      parts.push({
+        text: `Screen this candidate applying for "${candidate.positionType}" (${candidate.subjectSpecialty}) at Dasinya Private Basic English School.
+Applicant Metadata: Qualification=${candidate.qualification}, Experience=${candidate.yearsExperience} yrs, Languages=${candidate.languages.join(', ')}.
+Return concise JSON: { "matchScore": integer 0-100, "summary": "2-3 sentences evaluating strengths, teaching/work background, and recommendation", "flags": ["tag1", "tag2"] }.`,
+      });
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: { parts },
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              matchScore: { type: Type.NUMBER },
+              summary: { type: Type.STRING },
+              flags: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ['matchScore', 'summary', 'flags'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text || '{}').trim()) as {
+        matchScore?: number;
+        summary?: string;
+        flags?: string[];
+      };
+
+      const updated: ServerHrApplication = {
+        ...candidate,
+        matchScore:
+          typeof parsed.matchScore === 'number'
+            ? Math.max(0, Math.min(100, Math.round(parsed.matchScore)))
+            : candidate.matchScore,
+        aiSummary: parsed.summary || candidate.aiSummary,
+        filterFlags:
+          Array.isArray(parsed.flags) && parsed.flags.length > 0
+            ? parsed.flags.slice(0, 6)
+            : candidate.filterFlags,
+      };
+      hrApplications[idx] = updated;
+      saveHrApplicationsToDisk(hrApplications);
+      const { cvStoredName: _hidden, ...publicRecord } = updated;
+      return res.json({ ok: true, application: publicRecord });
+    } catch (err) {
+      return res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'AI CV screening failed.',
+      });
+    }
   });
 
   app.post('/api/exams/ai-parse', async (req, res) => {

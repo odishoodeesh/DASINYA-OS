@@ -36,6 +36,8 @@ import {
   Trash2,
   RotateCcw,
   Award,
+  Briefcase,
+  CalendarDays,
 } from 'lucide-react';
 import { StudentRecord } from '../data/importedStudents';
 import {
@@ -62,6 +64,12 @@ import { ExamTable, isExamTableHiddenFromPortals } from '../data/examSystem';
 import { BehaviourReportCard } from './BehaviourReportCard';
 import { AttendanceReportView } from './AttendanceReportView';
 import { AdminReportCardsView } from './AdminReportCardsView';
+import { HrAdminDashboardView } from './HrPortalSection';
+import { AutoTimetableGeneratorView } from './AutoTimetableGeneratorView';
+import { CommitteesWorkspace } from './CommitteesWorkspace';
+import { HrApplication } from '../data/hrRecruitment';
+import { DayTimetable } from '../data/classSchedules';
+import { SchoolCommittee } from '../data/committees';
 import { StudentReportCardOverride } from '../data/reportCards';
 import { exportReportCardsPdf } from '../lib/reportCardPdf';
 import {
@@ -160,6 +168,14 @@ interface AdminSummaryPanelProps {
   onResetBusAssignments: () => void;
   reportCardOverrides: Record<string, StudentReportCardOverride>;
   onUpdateReportCardOverride: (studentId: string, next: StudentReportCardOverride | null) => void;
+  hrApplications: HrApplication[];
+  onRefreshHrApplications: () => void;
+  onUpdateHrApplication: (id: string, patch: Partial<HrApplication>) => Promise<void>;
+  onDeleteHrApplication: (id: string) => Promise<void>;
+  publishedTimetables: Record<string, DayTimetable[]> | null;
+  onPublishTimetables: (next: Record<string, DayTimetable[]> | null) => void;
+  committees: SchoolCommittee[];
+  onSaveCommittees: (next: SchoolCommittee[]) => void;
   onExportStudentsCsv: () => void;
   onSignOut: () => void;
 }
@@ -255,10 +271,18 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
   onResetBusAssignments,
   reportCardOverrides,
   onUpdateReportCardOverride,
+  hrApplications,
+  onRefreshHrApplications,
+  onUpdateHrApplication,
+  onDeleteHrApplication,
+  publishedTimetables,
+  onPublishTimetables,
+  committees,
+  onSaveCommittees,
   onExportStudentsCsv,
   onSignOut,
 }) => {
-  const [adminTab, setAdminTab] = useState<'summary' | 'students' | 'report_cards' | 'teachers' | 'buses' | 'bus_control' | 'class_control' | 'exams' | 'behaviour' | 'attendance' | 'export'>('summary');
+  const [adminTab, setAdminTab] = useState<'summary' | 'students' | 'report_cards' | 'teachers' | 'buses' | 'bus_control' | 'class_control' | 'exams' | 'behaviour' | 'attendance' | 'hr' | 'timetable_gen' | 'committees' | 'export'>('summary');
   const [selectedDriverId, setSelectedDriverId] = useState<string>('ALL');
   const [gradeFilter, setGradeFilter] = useState<string>('ALL');
   const [sectionFilter, setSectionFilter] = useState<string>('ALL');
@@ -897,6 +921,74 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
                 : language === 'ar'
                 ? 'الحضور والغياب ٢٠٢٦-٢٠٢٧'
                 : 'Attendance Report'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminTab('hr')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              adminTab === 'hr'
+                ? 'bg-[#0087A5] text-white shadow-xs'
+                : 'text-[#454A87] hover:bg-[#F5F6FF]'
+            }`}
+          >
+            <Briefcase className="w-4 h-4 text-[#FF7F2A]" />
+            <span>
+              {language === 'ku'
+                ? 'HR و دامەزراندن'
+                : language === 'ar'
+                ? 'الموارد البشرية والتوظيف'
+                : 'HR & Recruitment'}
+            </span>
+            {hrApplications.length > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black ${
+                  adminTab === 'hr'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#EEF0FF] text-[#1A1D4E]'
+                }`}
+              >
+                {hrApplications.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminTab('timetable_gen')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              adminTab === 'timetable_gen'
+                ? 'bg-[#0087A5] text-white shadow-xs'
+                : 'text-[#454A87] hover:bg-[#F5F6FF]'
+            }`}
+          >
+            <CalendarDays className="w-4 h-4 text-[#00A887]" />
+            <span>
+              {language === 'ku'
+                ? 'دروستکرنا خشتەیێ وانان'
+                : language === 'ar'
+                ? 'مولّد الجدول المدرسي'
+                : 'Auto Timetable'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminTab('committees')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              adminTab === 'committees'
+                ? 'bg-[#5B35A8] text-white shadow-xs'
+                : 'text-[#5B35A8] bg-[#F3EEFF]/60 hover:bg-[#E7DDFD]'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>
+              {language === 'ku'
+                ? `لژنەیێن قوتابخانێ (${committees.length})`
+                : language === 'ar'
+                ? `اللجان المدرسية (${committees.length})`
+                : `Committees (${committees.length})`}
             </span>
           </button>
 
@@ -2983,6 +3075,33 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
           </div>
         );
       })()}
+
+      {adminTab === 'hr' && (
+        <HrAdminDashboardView
+          applications={hrApplications}
+          onRefresh={onRefreshHrApplications}
+          onUpdateApplication={onUpdateHrApplication}
+          onDeleteApplication={onDeleteHrApplication}
+          language={language}
+        />
+      )}
+
+      {adminTab === 'timetable_gen' && (
+        <AutoTimetableGeneratorView
+          publishedTimetables={publishedTimetables}
+          onPublishTimetables={onPublishTimetables}
+          language={language}
+        />
+      )}
+
+      {adminTab === 'committees' && (
+        <CommitteesWorkspace
+          committees={committees}
+          isAdmin={true}
+          language={language}
+          onSaveCommittees={onSaveCommittees}
+        />
+      )}
     </main>
   );
 };

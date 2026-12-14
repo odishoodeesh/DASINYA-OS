@@ -56,7 +56,8 @@ import {
   MapPin,
   Navigation,
   ClipboardList,
-  CalendarCheck2
+  CalendarCheck2,
+  Briefcase
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -82,6 +83,7 @@ import {
 } from './lib/supabase';
 import { IMPORTED_STUDENTS, StudentRecord, SubjectMark } from './data/importedStudents';
 import { 
+  DayTimetable,
   getClassTimetable, 
   OFFICIAL_TIMETABLE_PERIODS 
 } from './data/classSchedules';
@@ -140,6 +142,23 @@ import { DriverRouteTrackerPage } from './components/DriverRouteTrackerPage';
 import { LiveBusMap } from './components/LiveBusMap';
 import { ExamsScheduleView } from './components/ExamsScheduleView';
 import { ExamSystemWorkspace } from './components/ExamSystemWorkspace';
+import { PublicHrApplicationView } from './components/HrPortalSection';
+import { CommitteesWorkspace } from './components/CommitteesWorkspace';
+import {
+  HrApplication,
+  loadStoredHrApplications,
+  saveStoredHrApplications,
+} from './data/hrRecruitment';
+import {
+  getEffectiveClassTimetable,
+  loadPublishedTimetables,
+  savePublishedTimetables,
+} from './data/timetableGenerator';
+import {
+  SchoolCommittee,
+  loadStoredCommittees,
+  saveStoredCommittees,
+} from './data/committees';
 import {
   ExamTable,
   buildSeededExamTables,
@@ -453,6 +472,89 @@ export default function App() {
   // Academic Year Visual Exam System Tables (Admin edit/bulk/AI; View-only for Teachers/Parents/Students)
   const [examTables, setExamTables] = useState<ExamTable[]>(() => loadStoredExamTables());
 
+  // Published Auto-Generated Class Timetables (syncs to Parent & Staff timetable views when published)
+  const [publishedTimetables, setPublishedTimetables] = useState<Record<string, DayTimetable[]> | null>(() =>
+    loadPublishedTimetables()
+  );
+
+  // School Committees (لجنة) visible to Teachers and editable by Admin
+  const [committees, setCommittees] = useState<SchoolCommittee[]>(() => loadStoredCommittees());
+
+  // HR Recruitment Applications & Public Careers Portal Toggle
+  const [hrApplications, setHrApplications] = useState<HrApplication[]>(() =>
+    loadStoredHrApplications()
+  );
+  const [showPublicHrCareers, setShowPublicHrCareers] = useState<boolean>(false);
+
+  const refreshHrApplications = async () => {
+    try {
+      const resp = await fetch('/api/hr-applications');
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data?.applications)) {
+          setHrApplications(data.applications);
+          saveStoredHrApplications(data.applications);
+        }
+      }
+    } catch {}
+  };
+
+  const handleUpdateHrApplication = async (id: string, patch: Partial<HrApplication>) => {
+    setHrApplications((prev) => {
+      const next = prev.map((a) => (a.id === id ? { ...a, ...patch } : a));
+      saveStoredHrApplications(next);
+      return next;
+    });
+    try {
+      const resp = await fetch(`/api/hr-applications/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data?.application) {
+          setHrApplications((prev) => {
+            const next = prev.map((a) => (a.id === id ? data.application : a));
+            saveStoredHrApplications(next);
+            return next;
+          });
+        }
+      }
+    } catch {}
+  };
+
+  const handleDeleteHrApplication = async (id: string) => {
+    setHrApplications((prev) => {
+      const next = prev.filter((a) => a.id !== id);
+      saveStoredHrApplications(next);
+      return next;
+    });
+    try {
+      await fetch(`/api/hr-applications/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch {}
+  };
+
+  const handlePublishTimetables = (next: Record<string, DayTimetable[]> | null) => {
+    setPublishedTimetables(next);
+    savePublishedTimetables(next);
+    fetch('/api/class-timetables', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timetables: next }),
+    }).catch(() => {});
+  };
+
+  const handleSaveCommittees = (next: SchoolCommittee[]) => {
+    setCommittees(next);
+    saveStoredCommittees(next);
+    fetch('/api/committees', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ committees: next }),
+    }).catch(() => {});
+  };
+
   useEffect(() => {
     let active = true;
     fetchExamTablesFromServer().then((serverTables) => {
@@ -461,6 +563,33 @@ export default function App() {
         saveStoredExamTables(serverTables);
       }
     });
+    fetch('/api/class-timetables')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data && 'timetables' in data && data.timetables) {
+          setPublishedTimetables(data.timetables);
+          savePublishedTimetables(data.timetables);
+        }
+      })
+      .catch(() => {});
+    fetch('/api/committees')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.committees) && data.committees.length > 0) {
+          setCommittees(data.committees);
+          saveStoredCommittees(data.committees);
+        }
+      })
+      .catch(() => {});
+    fetch('/api/hr-applications')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.applications)) {
+          setHrApplications(data.applications);
+          saveStoredHrApplications(data.applications);
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -665,8 +794,8 @@ export default function App() {
     getDefaultBehaviourMonthKey()
   );
 
-  // Mentor Behaviour, Attendance & Active Exams view state (Exams hidden automatically after done)
-  const [teacherPortalView, setTeacherPortalView] = useState<'marks' | 'behaviour' | 'attendance' | 'exams'>('marks');
+  // Mentor Behaviour, Attendance, Active Exams & School Committees view state
+  const [teacherPortalView, setTeacherPortalView] = useState<'marks' | 'behaviour' | 'attendance' | 'exams' | 'committees'>('marks');
   const [mentorBehMonthKey, setMentorBehMonthKey] = useState<string>(() =>
     getDefaultBehaviourMonthKey()
   );
@@ -1338,10 +1467,15 @@ export default function App() {
     setLoginUsername('');
     setLoginPassword('');
     setLoginError('');
+    setShowPublicHrCareers(false);
   };
 
   // Return to portal home view
   const handleSwitchPortal = () => {
+    setShowPublicHrCareers(false);
+    if (currentPath.replace(/\/+$/, '') === '/careers') {
+      navigateTo('/');
+    }
     if (selectedPortal === 'teacher' && authStaff) {
       setModalStudent(null);
       return;
@@ -1640,12 +1774,16 @@ export default function App() {
     );
   }, [staffAvailableStudents, staffSearchQuery]);
 
-  // Authentic Weekly Class Timetable mapped from official aSc Timetables PDF
+  // Authentic Weekly Class Timetable mapped from Published Auto-Timetable or official aSc Timetables PDF
   const timetableSchedule = useMemo(() => {
     const targetStudent = currentStudent || staffAvailableStudents[0];
     if (!targetStudent) return [];
     
-    const officialDays = getClassTimetable(targetStudent.grade, targetStudent.section);
+    const officialDays = getEffectiveClassTimetable(
+      targetStudent.grade,
+      targetStudent.section,
+      publishedTimetables
+    );
     return officialDays.map(d => {
       let dayLabel = d.dayEn;
       if (d.dayKey === 'sunday') dayLabel = t.sundayLabel;
@@ -1660,7 +1798,9 @@ export default function App() {
         periods: d.periods,
       };
     });
-  }, [currentStudent, staffAvailableStudents, t]);
+  }, [currentStudent, staffAvailableStudents, publishedTimetables, t]);
+
+  const isCareersView = showPublicHrCareers || currentPath.replace(/\/+$/, '') === '/careers';
 
   const activeLangOption = SUPPORTED_LANGUAGES.find(l => l.code === language) || SUPPORTED_LANGUAGES[0];
 
@@ -1749,6 +1889,41 @@ export default function App() {
         {/* Header Right Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
 
+          {/* Public HR / Careers Apply Shortcut when not logged in */}
+          {!isPortalAuthenticated && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isCareersView) {
+                  setShowPublicHrCareers(false);
+                  if (currentPath.replace(/\/+$/, '') === '/careers') navigateTo('/');
+                } else {
+                  setShowPublicHrCareers(true);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isCareersView
+                  ? 'border-[#1A1D4E] bg-[#1A1D4E] text-white'
+                  : 'border-[#C8E5EC] bg-[#F0F8FA] hover:bg-[#E1F3F7] text-[#0087A5]'
+              }`}
+            >
+              <Briefcase className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {isCareersView
+                  ? language === 'ku'
+                    ? 'زڤرین بۆ چووناژوور'
+                    : language === 'ar'
+                    ? 'العودة لتسجيل الدخول'
+                    : 'Back to Login'
+                  : language === 'ku'
+                  ? 'فۆڕما دامەزراندنێ (HR)'
+                  : language === 'ar'
+                  ? 'تقديم وظيفة (HR)'
+                  : 'HR Careers / Apply'}
+              </span>
+            </button>
+          )}
+
           {/* If Logged In, display Sign Out button */}
           {isPortalAuthenticated && (
             <button
@@ -1820,9 +1995,32 @@ export default function App() {
       </header>
 
       {/* ======================================================== */}
+      {/* PUBLIC HR ONLINE APPLICATION FORM (TEACHERS & STAFF + CV)*/}
+      {/* ======================================================== */}
+      {!isPortalAuthenticated && isCareersView && (
+        <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+          <PublicHrApplicationView
+            language={language}
+            isRtl={isRtl}
+            onSubmitted={(app) => {
+              setHrApplications((prev) => {
+                const next = [app, ...prev.filter((a) => a.id !== app.id)];
+                saveStoredHrApplications(next);
+                return next;
+              });
+            }}
+            onBackToLogin={() => {
+              setShowPublicHrCareers(false);
+              if (currentPath.replace(/\/+$/, '') === '/careers') navigateTo('/');
+            }}
+          />
+        </main>
+      )}
+
+      {/* ======================================================== */}
       {/* PARENTS (PASSWORD ONLY) & TEACHER (EMAIL + PHONE) LOGIN  */}
       {/* ======================================================== */}
-      {!isPortalAuthenticated && (
+      {!isPortalAuthenticated && !isCareersView && (
         <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center justify-start text-center">
           {/* School Crest */}
           <div className="w-24 h-24 sm:w-32 sm:h-32 max-w-full flex items-center justify-center mb-3">
@@ -2269,6 +2467,38 @@ export default function App() {
                 )}
               </button>
             </form>
+          </div>
+
+          {/* Public HR Online Application Banner (Teachers & Employees + CV Upload) */}
+          <div className="w-full max-w-md mt-5 bg-white/95 border border-[#C8E5EC] rounded-3xl p-4 sm:p-5 shadow-[0_8px_24px_rgba(0,135,165,0.06)] flex items-center justify-between gap-3 text-left">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0087A5] to-[#1A1D4E] text-white flex items-center justify-center shrink-0">
+                <Briefcase className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black text-[#1A1D4E] truncate">
+                  {language === 'ku'
+                    ? 'پێشکێشکرنا داخوازیا کاری (مامۆستا و فەرمانبەر)'
+                    : language === 'ar'
+                    ? 'التقديم للوظائف (معلمون وموظفون)'
+                    : 'Careers & HR Online Application'}
+                </p>
+                <p className="text-[11px] text-[#6B70A6] truncate">
+                  {language === 'ku'
+                    ? 'فۆڕمێ پڕ بکە و CV یێ خۆ باربکە'
+                    : language === 'ar'
+                    ? 'املأ الاستمارة وارفع السيرة الذاتية'
+                    : 'Apply online as Teacher or Staff & upload CV'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPublicHrCareers(true)}
+              className="px-3.5 py-2 rounded-xl bg-[#0087A5] hover:bg-[#00738D] text-white text-xs font-extrabold shrink-0 cursor-pointer transition-colors"
+            >
+              {language === 'ku' ? 'پێشکێش بکە' : language === 'ar' ? 'قدّم الآن' : 'Apply & Upload CV'}
+            </button>
           </div>
         </main>
       )}
@@ -4114,13 +4344,15 @@ export default function App() {
       {selectedPortal === 'teacher' && isPortalAuthenticated && authStaff && (() => {
         const teacherAssignments = authStaff.assignedClasses || [];
         const mentorClass = authStaff.mentorClass || null;
-        const activeView: 'marks' | 'behaviour' | 'attendance' | 'exams' =
+        const activeView: 'marks' | 'behaviour' | 'attendance' | 'exams' | 'committees' =
           mentorClass && teacherPortalView === 'behaviour'
             ? 'behaviour'
             : mentorClass && teacherPortalView === 'attendance'
             ? 'attendance'
             : !examsHiddenFromPortals && teacherPortalView === 'exams'
             ? 'exams'
+            : teacherPortalView === 'committees'
+            ? 'committees'
             : 'marks';
 
         const activeAssignment =
@@ -4289,9 +4521,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Mode Switcher Bar (Mentor sections + Active Exams when not completed/archived) */}
-          {(mentorClass || !examsHiddenFromPortals) && (
-            <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+          {/* Mode Switcher Bar (Marks, Mentor sections, Active Exams & School Committees) */}
+          <div className="flex flex-wrap items-center gap-2.5 print:hidden">
               <button
                 type="button"
                 onClick={() => setTeacherPortalView('marks')}
@@ -4373,8 +4604,47 @@ export default function App() {
                   </span>
                 </button>
               )}
+
+              {(() => {
+                const myCommitteeCount = committees.filter(
+                  (c) =>
+                    c.visibleToTeachers &&
+                    c.status !== 'archived' &&
+                    c.members.some((m) => m.teacherId === authStaff.username)
+                ).length;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setTeacherPortalView('committees')}
+                    className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer border ${
+                      activeView === 'committees'
+                        ? 'bg-[#5B35A8] text-white border-[#5B35A8] shadow-sm'
+                        : 'bg-white text-[#5B35A8] border-[#D8CEFA] hover:bg-[#F3EEFF]'
+                    }`}
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>
+                      {language === 'ku'
+                        ? 'لژنەیێن قوتابخانێ (لجنة)'
+                        : language === 'ar'
+                        ? 'اللجان المدرسية (لجنة)'
+                        : 'School Committees (لجنة)'}
+                    </span>
+                    {myCommitteeCount > 0 && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black ${
+                          activeView === 'committees'
+                            ? 'bg-white/25 text-white'
+                            : 'bg-[#F3EEFF] text-[#5B35A8]'
+                        }`}
+                      >
+                        {myCommitteeCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
             </div>
-          )}
 
           {/* MODE A: Assigned Classes + Assigned Subjects Marks View */}
           {activeView === 'marks' && (
@@ -4831,6 +5101,18 @@ export default function App() {
               teacherAllowedGrades={Array.from(new Set(teacherAssignments.map((a) => a.grade)))}
             />
           )}
+
+          {/* MODE E: SCHOOL COMMITTEES (لجنة) FOR TEACHERS TO VIEW & FOLLOW */}
+          {activeView === 'committees' && (
+            <CommitteesWorkspace
+              committees={committees}
+              isAdmin={false}
+              language={language}
+              teacherId={authStaff.username}
+              teacherName={authStaff.name}
+              onSaveCommittees={handleSaveCommittees}
+            />
+          )}
         </main>
         );
       })()}
@@ -5046,6 +5328,14 @@ export default function App() {
           onResetBusAssignments={resetBusAssignments}
           reportCardOverrides={reportCardOverrides}
           onUpdateReportCardOverride={handleUpdateReportCardOverride}
+          hrApplications={hrApplications}
+          onRefreshHrApplications={refreshHrApplications}
+          onUpdateHrApplication={handleUpdateHrApplication}
+          onDeleteHrApplication={handleDeleteHrApplication}
+          publishedTimetables={publishedTimetables}
+          onPublishTimetables={handlePublishTimetables}
+          committees={committees}
+          onSaveCommittees={handleSaveCommittees}
           onExportStudentsCsv={handleExportCsv}
           onSignOut={handleSignOut}
         />
