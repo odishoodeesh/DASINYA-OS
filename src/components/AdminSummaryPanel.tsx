@@ -38,6 +38,8 @@ import {
   Award,
   Briefcase,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { StudentRecord } from '../data/importedStudents';
 import {
@@ -46,6 +48,7 @@ import {
   BusAssignmentOverrides,
   BusDriverRoute,
   DEFAULT_SUPABASE_BUS_ID,
+  NO_BUS_ASSIGNMENT,
   buildEffectiveBusDriverRoutes,
 } from '../data/busRoutes';
 import {
@@ -68,13 +71,15 @@ import { HrAdminDashboardView } from './HrPortalSection';
 import { AutoTimetableGeneratorView } from './AutoTimetableGeneratorView';
 import { CommitteesWorkspace } from './CommitteesWorkspace';
 import { HrApplication } from '../data/hrRecruitment';
-import { DayTimetable } from '../data/classSchedules';
+import { CLASS_TIMETABLES, DayTimetable } from '../data/classSchedules';
 import { SchoolCommittee } from '../data/committees';
 import { StudentReportCardOverride } from '../data/reportCards';
 import { exportReportCardsPdf } from '../lib/reportCardPdf';
 import {
+  ATTENDANCE_MONTHS,
   AttendanceCode,
   AttendanceMonthRecord,
+  calcAllClassesAttendanceSummary,
 } from '../data/attendanceReport';
 import { exportBehaviourReportPdf, printBehaviourReport } from '../lib/behaviourPdf';
 import {
@@ -283,6 +288,7 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
   onSignOut,
 }) => {
   const [adminTab, setAdminTab] = useState<'summary' | 'students' | 'report_cards' | 'teachers' | 'buses' | 'bus_control' | 'class_control' | 'exams' | 'behaviour' | 'attendance' | 'hr' | 'timetable_gen' | 'committees' | 'export'>('summary');
+  const [sectionCategoryFilter, setSectionCategoryFilter] = useState<'all' | 'academics' | 'operations' | 'people'>('all');
   const [selectedDriverId, setSelectedDriverId] = useState<string>('ALL');
   const [gradeFilter, setGradeFilter] = useState<string>('ALL');
   const [sectionFilter, setSectionFilter] = useState<string>('ALL');
@@ -500,6 +506,529 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
       );
     });
   }, [teacherSearch]);
+
+  const attendanceSummaryData = useMemo(() => {
+    const classRows = calcAllClassesAttendanceSummary(
+      students,
+      schoolStructure,
+      attendanceRecords,
+      attendanceHolidays
+    );
+    let totalP = 0;
+    let totalA = 0;
+    let totalL = 0;
+    for (const row of classRows) {
+      totalP += row.totalP;
+      totalA += row.totalA;
+      totalL += row.totalL;
+    }
+    const recorded = totalP + totalA + totalL;
+    const ratePct =
+      recorded > 0 && totalP > 0 ? Math.round(((totalP + totalL) / recorded) * 100) : null;
+    const holidayCount = Object.values(attendanceHolidays).filter(Boolean).length;
+    return { classRows, totalP, totalA, totalL, recorded, ratePct, holidayCount };
+  }, [students, schoolStructure, attendanceRecords, attendanceHolidays]);
+
+  const assignedBusStudentIdSet = useMemo(() => {
+    const ids = new Set<string>();
+    for (const drv of effectiveBusRoutes) {
+      for (const stp of drv.stops) {
+        for (const rdr of stp.riders) {
+          for (const sid of rdr.matchedStudentIds) {
+            ids.add(sid);
+          }
+        }
+      }
+    }
+    return ids;
+  }, [effectiveBusRoutes]);
+
+  const schoolSectionSummaries = useMemo(() => {
+    const g13Count = students.filter((s) => isGrade13(s.grade)).length;
+    const g49Count = students.length - g13Count;
+    const pwdCount = students.filter((s) => Boolean(s.guardianPassword)).length;
+    const overrideCount = Object.keys(reportCardOverrides).length;
+    const avgClassSize =
+      globalStats.totalSections > 0 ? Math.round(students.length / globalStats.totalSections) : 0;
+
+    const behList = Object.values(behaviourReports);
+    const publishedBehCount = behList.filter((b) => b.published).length;
+    const draftBehCount = behList.length - publishedBehCount;
+    const uniqueBehStudents = new Set(behList.map((b) => b.studentId)).size;
+
+    const activeExamTables = examTables.filter(
+      (t) => !isExamTableHiddenFromPortals(t, examVisibilityMode)
+    ).length;
+    const hiddenExamTables = examTables.length - activeExamTables;
+    const totalExamSlots = examTables.reduce((sum, t) => sum + t.entries.length, 0);
+
+    const bus1Live = liveBuses[DEFAULT_SUPABASE_BUS_ID];
+    const activeBusCount =
+      effectiveBusRoutes.filter((d) => liveBuses[d.id]?.active).length +
+      (bus1Live?.active ? 1 : 0);
+
+    const assignedBusCount = students.filter(
+      (s) => assignedBusStudentIdSet.has(s.id) && busAssignments[s.id] !== NO_BUS_ASSIGNMENT
+    ).length;
+    const unassignedBusCount = Math.max(0, students.length - assignedBusCount);
+    const busOverrideCount = Object.keys(busAssignments).length;
+    const busCoveragePct =
+      students.length > 0 ? Math.round((assignedBusCount / students.length) * 100) : 0;
+
+    const activeScheduleMap = publishedTimetables || CLASS_TIMETABLES;
+    const scheduledClassCount = Object.keys(activeScheduleMap).length;
+    const weeklyPeriodsCount = Object.values(activeScheduleMap).reduce(
+      (sum, days) => sum + days.reduce((ds, d) => ds + d.periods.length, 0),
+      0
+    );
+
+    const activeCommittees = committees.filter((c) => c.status === 'active').length;
+    const visibleCommittees = committees.filter((c) => c.visibleToTeachers).length;
+    const committeeMembers = committees.reduce((sum, c) => sum + c.members.length, 0);
+    const committeeTasksTotal = committees.reduce((sum, c) => sum + c.tasks.length, 0);
+    const committeeTasksDone = committees.reduce(
+      (sum, c) => sum + c.tasks.filter((t) => t.completed).length,
+      0
+    );
+
+    const hrTeachers = hrApplications.filter((a) => a.positionType === 'Teacher').length;
+    const hrStaff = hrApplications.length - hrTeachers;
+    const hrPipeline = hrApplications.filter(
+      (a) => a.status === 'shortlisted' || a.status === 'interview'
+    ).length;
+    const hrHired = hrApplications.filter((a) => a.status === 'hired').length;
+    const hrNew = hrApplications.filter((a) => a.status === 'new').length;
+    const hrWithCv = hrApplications.filter((a) => a.hasCvFile).length;
+
+    const t = (en: string, ku: string, ar: string) =>
+      language === 'ku' ? ku : language === 'ar' ? ar : en;
+
+    return [
+      {
+        id: 'academics_marks',
+        tab: 'summary' as const,
+        scrollToMarks: true,
+        category: 'academics' as const,
+        icon: <BarChart3 className="w-4 h-4 text-[#0087A5]" />,
+        title: t('Academic Marks & Grades', 'نمرێن قوتابخانێ و هەلسەنگاندن', 'الدرجات والتقييم الأكاديمي'),
+        subtitle: t('Grades 1–9 subject scores & pass rates', 'پۆلێن ١–٩ · ڕێژەیا سەرکەفتنێ', 'الصفوف ١–٩ · نسب النجاح'),
+        primaryValue: `${globalStats.overallPassRate}%`,
+        primaryLabel: t('Pass Rate', 'ڕێژەیا سەرکەفتنێ', 'نسبة النجاح'),
+        statusText: t(
+          `${globalStats.entryCompletionPct}% entry complete`,
+          `${globalStats.entryCompletionPct}% تۆمارکرن تەمامە`,
+          `${globalStats.entryCompletionPct}% من الإدخال مكتمل`
+        ),
+        statusTone: globalStats.entryCompletionPct >= 80 ? ('emerald' as const) : ('amber' as const),
+        metrics: [
+          { label: t('Recorded', 'نمرێن تۆمارکری', 'المرصودة'), value: `${globalStats.totalMarksEntered}` },
+          { label: t('Entry', 'پێشکەفتن', 'الإدخال'), value: `${globalStats.entryCompletionPct}%` },
+          { label: t('Sections', 'بەش', 'الشعب'), value: `${globalStats.totalSections}` },
+        ],
+      },
+      {
+        id: 'students_registry',
+        tab: 'students' as const,
+        category: 'academics' as const,
+        icon: <Users className="w-4 h-4 text-[#0087A5]" />,
+        title: t('Students & Passwords', 'قوتابی و پاسوۆرد', 'الطلاب وكلمات المرور'),
+        subtitle: t('Master student directory & credentials', 'تۆمارا فەرمی و هەژمارێن سەمیانان', 'السجل الرسمي وحسابات أولياء الأمور'),
+        primaryValue: `${students.length}`,
+        primaryLabel: t('Total Students', 'سەرجەمێ قوتابیان', 'إجمالي الطلاب'),
+        statusText: t(
+          `${pwdCount}/${students.length} active passwords`,
+          `${pwdCount}/${students.length} پاسوۆرد چالاکە`,
+          `${pwdCount}/${students.length} كلمة مرور نشطة`
+        ),
+        statusTone: 'emerald' as const,
+        metrics: [
+          { label: t('Grades 1–3', 'پۆل ١–٣', 'صفوف ١–٣'), value: `${g13Count}` },
+          { label: t('Grades 4–9', 'پۆل ٤–٩', 'صفوف ٤–٩'), value: `${g49Count}` },
+          { label: t('Passwords', 'پاسوۆرد', 'كلمات المرور'), value: `${pwdCount}` },
+        ],
+      },
+      {
+        id: 'report_cards',
+        tab: 'report_cards' as const,
+        category: 'academics' as const,
+        icon: <Award className="w-4 h-4 text-[#0E7B9C]" />,
+        title: t('Official Report Cards (A4)', 'کارنامەیێن فەرمی (A4)', 'الشهادات المدرسية (A4)'),
+        subtitle: t('Cycle 1 & 2 official PDF print templates', 'قالبێ فەرمی بۆ بازنێ ١ و ٢', 'القالب الرسمي للحلقتين ١ و ٢'),
+        primaryValue: `${students.length}`,
+        primaryLabel: t('Ready Cards', 'کارنامێن ئامادە', 'شهادة جاهزة'),
+        statusText: t(
+          overrideCount > 0 ? `${overrideCount} custom overrides` : 'Auto-synced with live marks',
+          overrideCount > 0 ? `${overrideCount} دەستکاریێن تایبەت` : 'هەڤگرتی دگەل نمران',
+          overrideCount > 0 ? `${overrideCount} تعديل خاص` : 'متزامن تلقائياً مع الدرجات'
+        ),
+        statusTone: 'sky' as const,
+        metrics: [
+          { label: t('Cycle 1 (G1–3)', 'بازنێ ١', 'الحلقة ١'), value: `${g13Count}` },
+          { label: t('Cycle 2 (G4–9)', 'بازنێ ٢', 'الحلقة ٢'), value: `${g49Count}` },
+          { label: t('Overrides', 'دەستکاری', 'التعديلات'), value: `${overrideCount}` },
+        ],
+      },
+      {
+        id: 'attendance',
+        tab: 'attendance' as const,
+        category: 'operations' as const,
+        icon: <CalendarCheck2 className="w-4 h-4 text-[#00A887]" />,
+        title: t('Attendance Report 2026–2027', 'ئامادەبوون ٢٠٢٦-٢٠٢٧', 'الحضور والغياب ٢٠٢٦-٢٠٢٧'),
+        subtitle: t('Daily presence, absences & school holidays', 'تۆمارا رۆژانە و پشوویێن فەرمی', 'السجل اليومي والعطل الرسمية'),
+        primaryValue: attendanceSummaryData.ratePct !== null ? `${attendanceSummaryData.ratePct}%` : '—',
+        primaryLabel: t('Attendance Rate', 'ڕێژەیا ئامادەبوونێ', 'نسبة الحضور'),
+        statusText: t(
+          `${ATTENDANCE_MONTHS.length} months · ${attendanceSummaryData.holidayCount} holidays`,
+          `${ATTENDANCE_MONTHS.length} هەیڤ · ${attendanceSummaryData.holidayCount} پشوو`,
+          `${ATTENDANCE_MONTHS.length} أشهر · ${attendanceSummaryData.holidayCount} عطلة`
+        ),
+        statusTone:
+          attendanceSummaryData.ratePct === null
+            ? ('indigo' as const)
+            : attendanceSummaryData.ratePct >= 90
+            ? ('emerald' as const)
+            : ('amber' as const),
+        metrics: [
+          { label: t('Present', 'ئامادە', 'حاضر'), value: `${attendanceSummaryData.totalP}` },
+          { label: t('Absent', 'غیاب', 'غائب'), value: `${attendanceSummaryData.totalA}` },
+          { label: t('Leave', 'رێپێدان', 'إجازة'), value: `${attendanceSummaryData.totalL}` },
+        ],
+      },
+      {
+        id: 'behaviour',
+        tab: 'behaviour' as const,
+        category: 'academics' as const,
+        icon: <Heart className="w-4 h-4 text-[#FF7F2A]" />,
+        title: t('Monthly Behaviour Reports', 'راپۆرتێن سلوکی یێن هەیڤانە', 'تقارير السلوك الشهرية'),
+        subtitle: t('Mentor behavioural evaluations & PDFs', 'هەلسەنگاندنا ڕابەرێن پۆلان', 'تقييمات مرشدي الصفوف'),
+        primaryValue: `${behList.length}`,
+        primaryLabel: t('Saved Reports', 'راپۆرتێن پاراستی', 'تقرير محفوظ'),
+        statusText: t(
+          `${publishedBehCount} published · ${BEHAVIOUR_MONTHS.length} months`,
+          `${publishedBehCount} بەڵاڤکری · ${BEHAVIOUR_MONTHS.length} هەیڤ`,
+          `${publishedBehCount} منشور · ${BEHAVIOUR_MONTHS.length} أشهر`
+        ),
+        statusTone: publishedBehCount > 0 ? ('emerald' as const) : ('indigo' as const),
+        metrics: [
+          { label: t('Published', 'بەڵاڤکری', 'منشور'), value: `${publishedBehCount}` },
+          { label: t('Drafts', 'رەشنڤیس', 'مسودة'), value: `${draftBehCount}` },
+          { label: t('Students', 'قوتابی', 'الطلاب'), value: `${uniqueBehStudents}` },
+        ],
+      },
+      {
+        id: 'exams',
+        tab: 'exams' as const,
+        category: 'academics' as const,
+        icon: examsHiddenFromPortals ? (
+          <Archive className="w-4 h-4 text-amber-600" />
+        ) : (
+          <ClipboardList className="w-4 h-4 text-[#0087A5]" />
+        ),
+        title: t('Exams & Archive', 'ئەزموون و ئەرشیف', 'الامتحانات والأرشيف'),
+        subtitle: t('Monthly exam tables, AI parser & archive', 'خشتەیێن ئەزموونان و ئەرشیفکرن', 'جداول الامتحانات والأرشفة'),
+        primaryValue: `${activeExamTables}`,
+        primaryLabel: t('Active Tables', 'خشتێن چالاک', 'جداول نشطة'),
+        statusText: examsHiddenFromPortals
+          ? t('Hidden from parent & teacher portals', 'د ناڤ ئەدمیندا ئەرشیفکریە', 'مخفي ومؤرشف عن البوابات')
+          : t('Visible to teachers & parents', 'دیارە بۆ مامۆستا و سەمیانان', 'ظاهر للمعلمين وأولياء الأمور'),
+        statusTone: examsHiddenFromPortals ? ('amber' as const) : ('emerald' as const),
+        metrics: [
+          { label: t('Exam Slots', 'ئەزموون', 'مواعيد'), value: `${totalExamSlots}` },
+          { label: t('Hidden Tables', 'ڤەشارتی', 'مخفية'), value: `${hiddenExamTables}` },
+          { label: t('Snapshots', 'ئەرشیف', 'لقطات'), value: `${archivedExams.length}` },
+        ],
+      },
+      {
+        id: 'teachers',
+        tab: 'teachers' as const,
+        category: 'people' as const,
+        icon: <GraduationCap className="w-4 h-4 text-[#0087A5]" />,
+        title: t('Teachers & Class Mentors', 'مامۆستا و ڕابەرێن پۆلان', 'المعلمون ومرشدو الصفوف'),
+        subtitle: t('Faculty accounts, mentors & mark progress', 'هەژمارێن مامۆستایان و ڕابەران', 'حسابات الكادر التدريسي'),
+        primaryValue: `${TEACHER_ACCOUNTS.length}`,
+        primaryLabel: t('Teachers', 'مامۆستا', 'معلم'),
+        statusText: t(
+          `${CLASS_MENTORS.length} designated class mentors`,
+          `${CLASS_MENTORS.length} ڕابەرێن پۆلان`,
+          `${CLASS_MENTORS.length} مرشد صف معين`
+        ),
+        statusTone: 'sky' as const,
+        metrics: [
+          { label: t('Mentors', 'ڕابەر', 'المرشدون'), value: `${CLASS_MENTORS.length}` },
+          { label: t('Subjects', 'بابەت', 'المواد'), value: `${officialSubjects.length}` },
+          { label: t('Entry %', 'تۆمارکرن', 'الإدخال'), value: `${globalStats.entryCompletionPct}%` },
+        ],
+      },
+      {
+        id: 'class_control',
+        tab: 'class_control' as const,
+        category: 'academics' as const,
+        icon: <Layers className="w-4 h-4 text-[#00A887]" />,
+        title: t('Class Control & Sections', 'کۆنترۆلا پۆل و بەشان', 'إدارة وترتيب الصفوف'),
+        subtitle: t('Section allocation across Grades 1–9', 'دابەشکرنا قوتابیان لسەر پۆلان', 'توزيع الطلاب على الشعب'),
+        primaryValue: `${globalStats.totalSections}`,
+        primaryLabel: t('Active Classes', 'بەشێن چالاک', 'شعبة نشطة'),
+        statusText: t(
+          `Avg ${avgClassSize} students per section`,
+          `تێکڕا ${avgClassSize} قوتابی د هەر بەشەکێدا`,
+          `متوسط ${avgClassSize} طالب في الشعبة`
+        ),
+        statusTone: 'emerald' as const,
+        metrics: [
+          { label: t('Grades', 'پۆل', 'الصفوف'), value: `${gradeKeys.length}` },
+          { label: t('Sections', 'بەش', 'الشعب'), value: `${globalStats.totalSections}` },
+          { label: t('Avg Size', 'تێکڕا', 'المتوسط'), value: `${avgClassSize}` },
+        ],
+      },
+      {
+        id: 'buses_live',
+        tab: 'buses' as const,
+        category: 'operations' as const,
+        icon: <Radio className="w-4 h-4 text-[#0087A5]" />,
+        title: t('Live School Buses', 'پاسێن قوتابخانێ (GPS)', 'تتبع حافلات المدرسة'),
+        subtitle: t('Real-time GPS fleet map & driver pins', 'چاڤدێریا زیندوو یا نەخشەیێ پاسان', 'خريطة التتبع المباشر للحافلات'),
+        primaryValue: `${effectiveBusRoutes.length}`,
+        primaryLabel: t('Fleet Buses', 'پاسێن قوتابخانێ', 'إجمالي الحافلات'),
+        statusText:
+          activeBusCount > 0
+            ? t(
+                `${activeBusCount} broadcasting live GPS`,
+                `${activeBusCount} پاس د کاردانە (GPS)`,
+                `${activeBusCount} حافلات تبث الموقع الآن`
+              )
+            : t(
+                wsConnected ? 'Live link connected · standby' : 'Fleet routes & pins ready',
+                wsConnected ? 'پەیوەندیا زیندوو بەرهەڤە' : 'ڕێک و خالێن پاسان بەرهەڤن',
+                wsConnected ? 'الاتصال المباشر جاهز' : 'المسارات والنقاط جاهزة'
+              ),
+        statusTone: activeBusCount > 0 ? ('emerald' as const) : ('sky' as const),
+        metrics: [
+          { label: t('Live Active', 'چالاک نوکە', 'نشط الآن'), value: `${activeBusCount}` },
+          { label: t('Stops', 'خاڵ', 'المحطات'), value: `${effectiveAllBusStops.length}` },
+          { label: t('GPS Stream', 'زیندوو', 'البث'), value: wsConnected ? t('Online', 'گرێدایە', 'متصل') : t('Standby', 'ئامادە', 'جاهز') },
+        ],
+      },
+      {
+        id: 'bus_control',
+        tab: 'bus_control' as const,
+        category: 'operations' as const,
+        icon: <Bus className="w-4 h-4 text-[#FF7F2A]" />,
+        title: t('Bus Control & Routing', 'کۆنترۆلا باسان و ڕێکخستن', 'إدارة وتوزيع الحافلات'),
+        subtitle: t('Student-to-bus roster & reassignment', 'دابەشکرنا قوتابیان لسەر پاسان', 'توزيع الطلاب على مسارات الحافلات'),
+        primaryValue: `${assignedBusCount}`,
+        primaryLabel: t('Assigned Riders', 'سواربوویێن تۆمارکری', 'طالب مسجل بالحافلات'),
+        statusText: t(
+          `${busCoveragePct}% of students assigned to routes`,
+          `${busCoveragePct}% ژ قوتابیان لسەر پاسان هاتینە دابەشکرن`,
+          `${busCoveragePct}% من الطلاب موزعين على الحافلات`
+        ),
+        statusTone: 'sky' as const,
+        metrics: [
+          { label: t('Assigned', 'دابەشکری', 'موزع'), value: `${assignedBusCount}` },
+          { label: t('Unassigned', 'بێ پاس', 'غير موزع'), value: `${unassignedBusCount}` },
+          { label: t('Custom Moves', 'گۆهۆڕین', 'تعديلات'), value: `${busOverrideCount}` },
+        ],
+      },
+      {
+        id: 'timetable_gen',
+        tab: 'timetable_gen' as const,
+        category: 'operations' as const,
+        icon: <CalendarDays className="w-4 h-4 text-[#00A887]" />,
+        title: t('Auto Class Timetable', 'خشتەیێ وانان یێ ئۆتۆماتیک', 'مولّد الجدول المدرسي'),
+        subtitle: t('Weekly 7-period schedule across all sections', 'خشتەیێ حەفتیانە بۆ هەمی پۆلان', 'الجدول الأسبوعي لجميع الصفوف'),
+        primaryValue: `${scheduledClassCount}`,
+        primaryLabel: t('Classes Scheduled', 'پۆلێن د خشتەیدا', 'شعبة مجدولة'),
+        statusText: publishedTimetables
+          ? t('Custom generated schedule published', 'خشتەیێ دروستکری یێ بەڵاڤکریە', 'الجدول المخصص منشور')
+          : t('Official default timetable active', 'خشتەیێ فەرمی یێ چالاکە', 'الجدول الرسمي الافتراضي نشط'),
+        statusTone: publishedTimetables ? ('emerald' as const) : ('sky' as const),
+        metrics: [
+          { label: t('Weekly Periods', 'وانێن حەفتیانە', 'حصص أسبوعية'), value: `${weeklyPeriodsCount}` },
+          { label: t('Days/Week', 'رۆژ', 'أيام'), value: '5' },
+          {
+            label: t('Source', 'ژێدەر', 'المصدر'),
+            value: publishedTimetables
+              ? t('Custom', 'تایبەت', 'مخصص')
+              : t('Official', 'فەرمی', 'رسمي'),
+          },
+        ],
+      },
+      {
+        id: 'committees',
+        tab: 'committees' as const,
+        category: 'people' as const,
+        icon: <Users className="w-4 h-4 text-[#5B35A8]" />,
+        title: t('School Committees (لجنة)', 'لژنەیێن قوتابخانێ', 'اللجان المدرسية'),
+        subtitle: t('Exam, checking, registration & discipline', 'ئەزموون، پشکنین، تۆمارکرن و رەوشت', 'الامتحانات، الفحص، التسجيل والانضباط'),
+        primaryValue: `${committees.length}`,
+        primaryLabel: t('Committees', 'لژنە', 'لجان'),
+        statusText: t(
+          `${visibleCommittees}/${committees.length} visible in Teacher Portal`,
+          `${visibleCommittees}/${committees.length} دیارە بۆ مامۆستایان`,
+          `${visibleCommittees}/${committees.length} ظاهرة في بوابة المعلم`
+        ),
+        statusTone: 'indigo' as const,
+        metrics: [
+          { label: t('Active', 'چالاک', 'نشطة'), value: `${activeCommittees}` },
+          { label: t('Members', 'ئەندام', 'أعضاء'), value: `${committeeMembers}` },
+          { label: t('Tasks Done', 'ئەرک', 'مهام منجزة'), value: `${committeeTasksDone}/${committeeTasksTotal}` },
+        ],
+      },
+      {
+        id: 'hr',
+        tab: 'hr' as const,
+        category: 'people' as const,
+        icon: <Briefcase className="w-4 h-4 text-[#FF7F2A]" />,
+        title: t('HR & Recruitment', 'HR و دامەزراندن', 'الموارد البشرية والتوظيف'),
+        subtitle: t('Teacher & staff applicants with CVs', 'فۆرمێن دامەزراندنێ و CV', 'طلبات التوظيف والسير الذاتية'),
+        primaryValue: `${hrApplications.length}`,
+        primaryLabel: t('Applications', 'داخوازی', 'طلب توظيف'),
+        statusText: t(
+          `${hrNew} new · ${hrWithCv} CVs attached`,
+          `${hrNew} نوو · ${hrWithCv} CV هەنە`,
+          `${hrNew} جديد · ${hrWithCv} سيرة ذاتية`
+        ),
+        statusTone: hrNew > 0 ? ('amber' as const) : ('emerald' as const),
+        metrics: [
+          { label: t('Teachers / Staff', 'مامۆستا / کارمەند', 'معلم / موظف'), value: `${hrTeachers}/${hrStaff}` },
+          { label: t('Shortlisted', 'بژاردە', 'مؤهل'), value: `${hrPipeline}` },
+          { label: t('Hired', 'دامەزراو', 'معيّن'), value: `${hrHired}` },
+        ],
+      },
+      {
+        id: 'export',
+        tab: 'export' as const,
+        category: 'operations' as const,
+        icon: <FileSpreadsheet className="w-4 h-4 text-[#00A887]" />,
+        title: t('Export Center (Excel / PDF)', 'ناڤەندا دەرئێخستنێ', 'مركز التصدير (Excel / PDF)'),
+        subtitle: t('Bulk school workbooks & A4 PDF reports', 'فایلێن ئێکسل و PDF یێن گشتی', 'تصدير التقارير والملفات المجمعة'),
+        primaryValue: '11',
+        primaryLabel: t('Export Datasets', 'جۆرێن فایلان', 'مجموعات بيانات'),
+        statusText: t(
+          'Excel & print-ready PDF pipelines active',
+          'ئێکسل و PDF یێن چاپکرنێ بەرهەڤن',
+          'تصدير Excel و PDF جاهز للطباعة'
+        ),
+        statusTone: 'emerald' as const,
+        metrics: [
+          { label: t('Datasets', 'داتا', 'بيانات'), value: '11' },
+          { label: t('A4 Cards', 'کارنامە', 'شهادات'), value: `${students.length}` },
+          { label: t('Grades', 'پۆل', 'صفوف'), value: `${gradeKeys.length}` },
+        ],
+      },
+    ];
+  }, [
+    students,
+    reportCardOverrides,
+    globalStats,
+    behaviourReports,
+    examTables,
+    examVisibilityMode,
+    archivedExams.length,
+    examsHiddenFromPortals,
+    liveBuses,
+    effectiveBusRoutes,
+    effectiveAllBusStops.length,
+    assignedBusStudentIdSet,
+    busAssignments,
+    wsConnected,
+    publishedTimetables,
+    committees,
+    hrApplications,
+    attendanceSummaryData,
+    officialSubjects.length,
+    gradeKeys.length,
+    language,
+  ]);
+
+  const gradeOperationsMatrix = useMemo(() => {
+    const targetGrades =
+      gradeFilter === 'ALL' ? gradeKeys : gradeKeys.filter((g) => g === gradeFilter);
+
+    return targetGrades.map((grade) => {
+      const gradeClasses = classSummaries.filter((c) => c.grade === grade);
+      const gradeStudents = students.filter((s) => s.grade === grade);
+      const gradeAttRows = attendanceSummaryData.classRows.filter((r) => r.grade === grade);
+
+      const sectionsCount = (schoolStructure[grade] || []).length;
+      const studentCount = gradeStudents.length;
+
+      let totalSlots = 0;
+      let filledSlots = 0;
+      let scoreSum = 0;
+      let scoreCount = 0;
+      let passCount = 0;
+      const g13 = isGrade13(grade);
+      const outOf = g13 ? 25 : 20;
+      const passMark = g13 ? 12.5 : 10.0;
+
+      for (const cls of gradeClasses) {
+        const currSubjects = Object.values(cls.subjects).filter((s) => s.inCurriculum);
+        totalSlots += cls.studentCount * currSubjects.length;
+        filledSlots += cls.totalGradedEntries;
+      }
+
+      for (const st of gradeStudents) {
+        for (const sub of officialSubjects) {
+          const sc = getStudentSubjectTermScore(st, sub.name, dailyRecords);
+          if (typeof sc === 'number') {
+            scoreSum += sc;
+            scoreCount += 1;
+            if (sc >= passMark) passCount += 1;
+          }
+        }
+      }
+
+      const entryPct = totalSlots > 0 ? Math.round((filledSlots / totalSlots) * 100) : 0;
+      const avgScore = scoreCount > 0 ? Number((scoreSum / scoreCount).toFixed(1)) : null;
+      const passRatePct = scoreCount > 0 ? Math.round((passCount / scoreCount) * 100) : null;
+
+      let attP = 0;
+      let attA = 0;
+      let attL = 0;
+      for (const r of gradeAttRows) {
+        attP += r.totalP;
+        attA += r.totalA;
+        attL += r.totalL;
+      }
+      const attRec = attP + attA + attL;
+      const attRatePct = attRec > 0 && attP > 0 ? Math.round(((attP + attL) / attRec) * 100) : null;
+
+      const gradeStudentIds = new Set(gradeStudents.map((s) => s.id));
+      const behaviourSavedCount = Object.values(behaviourReports).filter((b) =>
+        gradeStudentIds.has(b.studentId)
+      ).length;
+      const busRidersCount = gradeStudents.filter(
+        (s) => assignedBusStudentIdSet.has(s.id) && busAssignments[s.id] !== NO_BUS_ASSIGNMENT
+      ).length;
+
+      return {
+        grade,
+        sectionsCount,
+        studentCount,
+        outOf,
+        entryPct,
+        avgScore,
+        passRatePct,
+        attRatePct,
+        attA,
+        behaviourSavedCount,
+        busRidersCount,
+      };
+    });
+  }, [
+    gradeFilter,
+    gradeKeys,
+    classSummaries,
+    students,
+    attendanceSummaryData.classRows,
+    schoolStructure,
+    officialSubjects,
+    dailyRecords,
+    behaviourReports,
+    assignedBusStudentIdSet,
+    busAssignments,
+  ]);
 
   const handleExportSummaryCsv = () => {
     const subjHeaders = officialSubjects.map((s) => `${s.name} (%)`);
@@ -1059,10 +1588,292 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* ADMIN TAB 1: FULL SUMMARY (3 LIVE TABLES)                */}
+      {/* ADMIN TAB 1: FULL SUMMARY (SCHOOL SECTIONS + MARKS)      */}
       {/* ======================================================== */}
-      {adminTab === 'summary' && (
-        <div className="space-y-6">
+      {adminTab === 'summary' && (() => {
+        const filteredSectionCards =
+          sectionCategoryFilter === 'all'
+            ? schoolSectionSummaries
+            : schoolSectionSummaries.filter((c) => c.category === sectionCategoryFilter);
+
+        const statusToneClass = (tone: 'emerald' | 'amber' | 'sky' | 'indigo') => {
+          if (tone === 'emerald') return 'text-[#008E72]';
+          if (tone === 'amber') return 'text-amber-700';
+          if (tone === 'sky') return 'text-[#0087A5]';
+          return 'text-[#454A87]';
+        };
+
+        return (
+          <div className="space-y-6">
+            {/* SCHOOL-WIDE SECTIONS EXECUTIVE SUMMARY */}
+            <section className="space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-black text-[#1A1D4E]">
+                    {language === 'ku'
+                      ? 'پوختەیا گشتی یا هەمی بەشێن قوتابخانێ'
+                      : language === 'ar'
+                      ? 'الملخص التنفيذي لجميع أقسام المدرسة'
+                      : 'School-Wide Sections Overview'}
+                  </h3>
+                  <p className="text-xs text-[#6B70A6] mt-0.5">
+                    {language === 'ku'
+                      ? 'داتا و ڕەوشا ڕاستەوخۆ یا هەر ١٤ بەشێن ئەکادیمی، کارگێڕی و هاتووچوونێ'
+                      : language === 'ar'
+                      ? 'المؤشرات المباشرة لجميع الأقسام الأكاديمية والإدارية والنقل والتوظيف'
+                      : 'Live metrics and direct access across all 14 academic, operational, and administrative sections'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1 bg-white border border-[#E1E9FF] rounded-xl p-1 shadow-xs self-start lg:self-auto">
+                  {(
+                    [
+                      {
+                        key: 'all',
+                        en: `All (${schoolSectionSummaries.length})`,
+                        ku: `هەمی (${schoolSectionSummaries.length})`,
+                        ar: `الكل (${schoolSectionSummaries.length})`,
+                      },
+                      {
+                        key: 'academics',
+                        en: 'Academics',
+                        ku: 'ئەکادیمی',
+                        ar: 'الأكاديمي',
+                      },
+                      {
+                        key: 'operations',
+                        en: 'Operations & Fleet',
+                        ku: 'کارگێڕی و پاس',
+                        ar: 'العمليات والحافلات',
+                      },
+                      {
+                        key: 'people',
+                        en: 'Staff & HR',
+                        ku: 'ستاف و HR',
+                        ar: 'الكادر والموارد',
+                      },
+                    ] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => setSectionCategoryFilter(cat.key)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        sectionCategoryFilter === cat.key
+                          ? 'bg-[#1A1D4E] text-white'
+                          : 'text-[#454A87] hover:bg-[#F5F6FF]'
+                      }`}
+                    >
+                      {language === 'ku' ? cat.ku : language === 'ar' ? cat.ar : cat.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {filteredSectionCards.map((item) => (
+                  <article
+                    key={item.id}
+                    className="bg-white border border-[#E1E9FF] rounded-2xl p-4 sm:p-5 shadow-xs hover:border-[#0087A5]/45 transition-colors flex flex-col justify-between gap-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#F5F7FF] flex items-center justify-center shrink-0 mt-0.5">
+                          {item.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-black text-[#1A1D4E] leading-snug truncate">
+                            {item.title}
+                          </h4>
+                          <p className="text-[11px] text-[#6B70A6] mt-0.5 line-clamp-1">
+                            {item.subtitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-end shrink-0">
+                        <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-[#1A1D4E] leading-none">
+                          {item.primaryValue}
+                        </div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#8C90C2] mt-1 whitespace-nowrap">
+                          {item.primaryLabel}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 divide-x rtl:divide-x-reverse divide-[#EEF1FB] pt-3 border-t border-[#F0F3FC]">
+                      {item.metrics.map((m) => (
+                        <div key={m.label} className="px-2 first:ps-0 last:pe-0 min-w-0">
+                          <div className="text-[10px] font-semibold text-[#8C90C2] truncate">
+                            {m.label}
+                          </div>
+                          <div className="text-sm font-black font-mono tabular-nums text-[#1A1D4E] mt-0.5">
+                            {m.value}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#F0F3FC]">
+                      <span
+                        className={`text-[11px] font-bold truncate ${statusToneClass(
+                          item.statusTone
+                        )}`}
+                      >
+                        {item.statusText}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (item.scrollToMarks) {
+                            const el = document.getElementById('admin-marks-tables');
+                            el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          } else {
+                            setAdminTab(item.tab);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#0087A5] hover:text-[#006984] cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <span>
+                          {item.scrollToMarks
+                            ? language === 'ku'
+                              ? 'نمرە ببینە'
+                              : language === 'ar'
+                              ? 'عرض الجداول'
+                              : 'View Tables'
+                            : language === 'ku'
+                            ? 'ڤەکرن'
+                            : language === 'ar'
+                            ? 'فتح القسم'
+                            : 'Open Section'}
+                        </span>
+                        {isRtl ? (
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            {/* GRADE-BY-GRADE CROSS-SECTION OPERATIONS MATRIX */}
+            <section className="bg-white border border-[#E1E9FF] rounded-3xl p-5 sm:p-6 shadow-[0_6px_20px_rgba(0,135,165,0.05)] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E1E9FF]">
+                <div>
+                  <h3 className="text-base font-black text-[#1A1D4E] flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#0087A5]" />
+                    <span>
+                      {language === 'ku'
+                        ? 'پوختەیا هەر پۆلەکێ ل گشت بەشێن قوتابخانێ'
+                        : language === 'ar'
+                        ? 'ملخص كل صف دراسي عبر أقسام المدرسة'
+                        : 'Grade-by-Grade Operations Overview'}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-[#6B70A6] mt-0.5">
+                    {language === 'ku'
+                      ? 'بەراوردکرنا قوتابیان، نمران، ئامادەبوونێ، سلوکی و سواربوویێن پاسان بۆ هەر پۆلەکێ'
+                      : language === 'ar'
+                      ? 'مقارنة الطلاب والدرجات والحضور وتقارير السلوك وركاب الحافلات لكل صف'
+                      : 'Unified snapshot of roster size, academic progress, attendance, behaviour reports, and bus riders per grade.'}
+                  </p>
+                </div>
+                <span className="text-xs font-mono tabular-nums font-bold text-[#6B70A6]">
+                  {gradeOperationsMatrix.length}{' '}
+                  {language === 'ku' ? 'پۆل' : language === 'ar' ? 'صفوف' : 'grades'}
+                </span>
+              </div>
+
+              <div className="border border-[#E1E9FF] rounded-2xl overflow-x-auto touch-pan-x">
+                <table className="w-full min-w-[820px] text-xs border-collapse">
+                  <thead className="bg-[#1A1D4E] text-white">
+                    <tr>
+                      <th className="py-2.5 px-3 font-bold text-start whitespace-nowrap">
+                        {language === 'ku' ? 'پۆل' : language === 'ar' ? 'الصف' : 'Grade'}
+                      </th>
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">
+                        {language === 'ku' ? 'بەش' : language === 'ar' ? 'الشعب' : 'Sections'}
+                      </th>
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">
+                        {language === 'ku' ? 'قوتابی' : language === 'ar' ? 'الطلاب' : 'Students'}
+                      </th>
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">
+                        {language === 'ku' ? 'تۆمارکرنا نمران' : language === 'ar' ? 'إدخال الدرجات' : 'Mark Entry %'}
+                      </th>
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">
+                        {language === 'ku' ? 'تێکڕا' : language === 'ar' ? 'المعدل' : 'Avg Score'}
+                      </th>
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">
+                        {language === 'ku' ? 'ڕێژەیا سەرکەفتنێ' : language === 'ar' ? 'نسبة النجاح' : 'Pass Rate %'}
+                      </th>
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">
+                        {language === 'ku' ? 'ئامادەبوون' : language === 'ar' ? 'الحضور' : 'Attendance %'}
+                      </th>
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">
+                        {language === 'ku' ? 'راپۆرتێن سلوکی' : language === 'ar' ? 'تقارير السلوك' : 'Behaviour Saved'}
+                      </th>
+                      <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">
+                        {language === 'ku' ? 'پاس' : language === 'ar' ? 'الحافلات' : 'Bus Riders'}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E1E9FF]">
+                    {gradeOperationsMatrix.map((row) => (
+                      <tr key={row.grade} className="hover:bg-[#F5F6FF]/70 transition-colors">
+                        <td className="py-2.5 px-3 font-extrabold text-[#1A1D4E] whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGradeFilter(row.grade);
+                              setSectionFilter('ALL');
+                              setAdminTab('students');
+                            }}
+                            className="hover:text-[#0087A5] underline decoration-[#0087A5]/30 cursor-pointer"
+                          >
+                            {formatGradeLabel(row.grade, language)}
+                          </button>
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono tabular-nums font-bold text-[#454A87]">
+                          {row.sectionsCount}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono tabular-nums font-black text-[#1A1D4E]">
+                          {row.studentCount}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono tabular-nums font-bold text-[#0087A5]">
+                          {row.entryPct}%
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono tabular-nums font-bold text-[#1A1D4E]">
+                          {row.avgScore !== null ? `${row.avgScore.toFixed(1)}/${row.outOf}` : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono tabular-nums font-bold text-[#00A887]">
+                          {row.passRatePct !== null ? `${row.passRatePct}%` : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono tabular-nums font-bold text-[#454A87]">
+                          {row.attRatePct !== null ? `${row.attRatePct}%` : '—'}
+                          {row.attA > 0 && (
+                            <span className="text-[10px] text-rose-600 ms-1">
+                              ({row.attA}A)
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono tabular-nums font-bold text-[#454A87]">
+                          {row.behaviourSavedCount}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono tabular-nums font-bold text-[#1A1D4E]">
+                          {row.busRidersCount}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <div id="admin-marks-tables" className="space-y-6">
           {/* TABLE 1: ENTRY PROGRESS (%) */}
           <section className="bg-white border border-[#E1E9FF] rounded-3xl p-5 sm:p-6 shadow-[0_6px_20px_rgba(0,135,165,0.05)] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E1E9FF]">
@@ -1332,8 +2143,10 @@ export const AdminSummaryPanel: React.FC<AdminSummaryPanelProps> = ({
               </table>
             </div>
           </section>
-        </div>
-      )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* ADMIN TAB 2: MASTER STUDENT REGISTRY & AUDIT             */}
