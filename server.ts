@@ -347,7 +347,7 @@ function serializeFleet(): Record<string, LiveBusState> {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '25mb' }));
+  app.use(express.json({ limit: '30mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
@@ -1057,6 +1057,23 @@ ${fileName ? `Uploaded file name: ${fileName}\n` : ''}${extractedDocumentText ? 
         // Ignore malformed payloads
       }
     });
+  });
+
+  app.all('/api/*', (_req, res) => {
+    return res.status(404).json({ ok: false, error: 'API endpoint not found.' });
+  });
+
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (req.path.startsWith('/api/')) {
+      const errObj = err as { status?: number; type?: string; message?: string } | undefined;
+      const status = typeof errObj?.status === 'number' ? errObj.status : 500;
+      const message =
+        errObj?.type === 'entity.too.large' || status === 413
+          ? 'Uploaded file payload is too large (max 30 MB JSON / 10 MB CV).'
+          : errObj?.message || 'Unexpected server API error.';
+      return res.status(status).json({ ok: false, error: message });
+    }
+    return next(err);
   });
 
   if (!isProduction) {

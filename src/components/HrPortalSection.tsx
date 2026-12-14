@@ -19,6 +19,8 @@ import {
   HrQualification,
   evaluateHrCandidate,
   filterHrApplications,
+  loadStoredHrApplications,
+  saveStoredHrApplications,
 } from '../data/hrRecruitment';
 import { Language } from '../lib/translations';
 import {
@@ -52,6 +54,19 @@ function readFileAsBase64(file: File): Promise<string> {
     reader.onerror = () => reject(new Error('Could not read CV file.'));
     reader.readAsDataURL(file);
   });
+}
+
+async function safeParseJsonResponse<T>(resp: Response): Promise<{ parsed: T | null; rawText: string }> {
+  const rawText = await resp.text().catch(() => '');
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return { parsed: null, rawText };
+  }
+  try {
+    return { parsed: JSON.parse(trimmed) as T, rawText };
+  } catch {
+    return { parsed: null, rawText };
+  }
 }
 
 // ============================================================================
@@ -167,24 +182,99 @@ export const PublicHrApplicationView: React.FC<PublicHrApplicationViewProps> = (
         cvBase64,
       };
 
-      const resp = await fetch('/api/hr-applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      let savedApp: HrApplication | null = null;
+      let shouldFallbackLocal = false;
 
-      const data = (await resp.json()) as {
-        ok?: boolean;
-        application?: HrApplication;
-        error?: string;
-      };
+      try {
+        const resp = await fetch('/api/hr-applications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
 
-      if (!resp.ok || !data.ok || !data.application) {
-        throw new Error(data.error || 'Failed to submit HR application.');
+        if (resp.status === 413) {
+          throw new Error(
+            'CV file is too large for the upload limit. Please compress or upload a CV under 5 MB.'
+          );
+        }
+
+        const { parsed } = await safeParseJsonResponse<{
+          ok?: boolean;
+          application?: HrApplication;
+          error?: string;
+        }>(resp);
+
+        if (resp.ok && parsed?.ok && parsed.application) {
+          savedApp = parsed.application;
+        } else if (parsed?.error) {
+          throw new Error(parsed.error);
+        } else if (resp.status === 404 || resp.status === 405 || resp.status >= 500 || !parsed) {
+          // Proxy / static build / pre-restart empty response: persist locally instead of crashing
+          shouldFallbackLocal = true;
+        } else {
+          throw new Error(`Failed to submit HR application (HTTP ${resp.status}).`);
+        }
+      } catch (networkOrHttpErr) {
+        if (
+          networkOrHttpErr instanceof TypeError ||
+          (networkOrHttpErr instanceof Error &&
+            networkOrHttpErr.message.toLowerCase().includes('fetch'))
+        ) {
+          shouldFallbackLocal = true;
+        } else if (!shouldFallbackLocal) {
+          throw networkOrHttpErr;
+        }
       }
 
-      setReceiptApp(data.application);
-      if (onSubmitted) onSubmitted(data.application);
+      if (!savedApp && shouldFallbackLocal) {
+        const localEval = evaluateHrCandidate({
+          positionType,
+          subjectSpecialty: payload.subjectSpecialty,
+          yearsExperience: payload.yearsExperience,
+          qualification,
+          languages: payload.languages,
+          hasCvFile: true,
+          coverSummary: payload.coverSummary,
+        });
+        const localApp: HrApplication = {
+          id: `HR-${Date.now().toString(36).toUpperCase()}-LOC`,
+          submittedAt: new Date().toISOString(),
+          fullName: payload.fullName,
+          email: payload.email,
+          phone: payload.phone,
+          city: payload.city,
+          positionType,
+          subjectSpecialty: payload.subjectSpecialty,
+          gradeCyclePreference,
+          yearsExperience: payload.yearsExperience,
+          qualification,
+          languages: payload.languages,
+          availability,
+          expectedSalary: payload.expectedSalary || undefined,
+          coverSummary: payload.coverSummary,
+          cvFileName: cvFile.name,
+          cvMimeType: payload.cvMimeType,
+          cvSizeKb: payload.cvSizeKb,
+          cvDataUrl:
+            cvFile.size <= 1.5 * 1024 * 1024
+              ? `data:${payload.cvMimeType};base64,${cvBase64}`
+              : undefined,
+          hasCvFile: true,
+          matchScore: localEval.matchScore,
+          filterFlags: localEval.filterFlags,
+          status: 'new',
+        };
+        const existing = loadStoredHrApplications();
+        saveStoredHrApplications([localApp, ...existing]);
+        savedApp = localApp;
+      }
+
+      if (!savedApp) {
+        throw new Error('Failed to submit HR application.');
+      }
+
+      setReceiptApp(savedApp);
+      if (onSubmitted) onSubmitted(savedApp);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'Unable to submit application right now.'
@@ -690,18 +780,20 @@ export const HrAdminDashboardView: React.FC<HrAdminDashboardViewProps> = ({
       const resp = await fetch(`/api/hr-applications/${encodeURIComponent(app.id)}/ai-screen`, {
         method: 'POST',
       });
-      const data = (await resp.json()) as {
+      const { parsed } = await safeParseJsonResponse<{
         ok?: boolean;
         application?: HrApplication;
         error?: string;
-      };
-      if (!resp.ok || !data.ok || !data.application) {
-        throw new Error(data.error || 'AI CV analysis unavailable.');
+      }>(resp);
+      if (!resp.ok || !parsed?.ok || !parsed.application) {
+        throw new Error(
+          parsed?.error || `AI CV analysis unavailable right now (HTTP ${resp.status}).`
+        );
       }
       await onUpdateApplication(app.id, {
-        aiSummary: data.application.aiSummary,
-        matchScore: data.application.matchScore,
-        filterFlags: data.application.filterFlags,
+        aiSummary: parsed.application.aiSummary,
+        matchScore: parsed.application.matchScore,
+        filterFlags: parsed.application.filterFlags,
       });
     } catch (err) {
       setScreenError(err instanceof Error ? err.message : 'Could not analyze CV.');
@@ -1063,7 +1155,7 @@ export const HrAdminDashboardView: React.FC<HrAdminDashboardViewProps> = ({
                     <td className="py-3 px-3">
                       {app.hasCvFile ? (
                         <a
-                          href={`/api/hr-applications/${encodeURIComponent(app.id)}/cv`}
+                          href={app.cvDataUrl || `/api/hr-applications/${encodeURIComponent(app.id)}/cv`}
                           download={app.cvFileName || 'candidate-cv'}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#EEF0FF] hover:bg-[#D8E1FF] text-[#1A1D4E] text-[11px] font-bold"
                         >
@@ -1240,7 +1332,7 @@ export const HrAdminDashboardView: React.FC<HrAdminDashboardViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E1E9FF]">
               {selectedApp.hasCvFile ? (
                 <a
-                  href={`/api/hr-applications/${encodeURIComponent(selectedApp.id)}/cv`}
+                  href={selectedApp.cvDataUrl || `/api/hr-applications/${encodeURIComponent(selectedApp.id)}/cv`}
                   download={selectedApp.cvFileName || 'candidate-cv'}
                   className="px-4 py-2 rounded-xl bg-[#0087A5] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
                 >

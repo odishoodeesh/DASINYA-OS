@@ -48,6 +48,7 @@ export interface HrApplication {
   cvFileName?: string;
   cvMimeType?: string;
   cvSizeKb?: number;
+  cvDataUrl?: string;
   hasCvFile: boolean;
   matchScore: number; // 0..100
   filterFlags: string[];
